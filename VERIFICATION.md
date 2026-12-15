@@ -50,4 +50,5 @@ bc33e35fd110a4db5a33d98d16101a26b96c956d2d3db67a05275cbe14359b45
 
 Distinguish release verification from current source verification.
 Consult the recorded fresh-download check: it matched that digest and all 38 internal manifest entries.
-Use [SHA256SUMS.txt](SHA256SUMS.txt) for this repository's current source and documentation.
+Use [SHA256SUMS.txt](SHA256SUMS.txt) to verify stored repository bytes, as supplied in GitHub source archives.
+Expect checkout line endings to vary with Git configuration.
