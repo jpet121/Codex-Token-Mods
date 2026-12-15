@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from runner import run_worker
-from store import DATA, database, get, log, save_original, active
+from store import database, get, log, save_original, active
 
 
 def object_answer(text):

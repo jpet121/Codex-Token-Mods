@@ -1,5 +1,4 @@
 """Explicit local preview. Never rewrites host media or claims image-token counts."""
-from pathlib import Path
 from store import database, log
 
 

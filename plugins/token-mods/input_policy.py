@@ -2,7 +2,7 @@
 import json
 import re
 import shlex
-from routing import instruction_path, paging
+from routing import instruction_path
 
 READERS={'get-content','gc','cat','head','tail','sed','awk','gawk','nl','jq','yq','curl','wget','grep','rg','bat','more','less','tac','zcat','strings','pdftotext'}
 HELPERS={'sort','sort-object','select-object','select-string','where-object','uniq','cut','tr','column','fold','expand','wc'}
@@ -24,50 +24,97 @@ def pipeline(command):
     return parts+[buf.strip()]
 
 
-def read_plan(command):
-    if instruction_path(command) or re.search(r'(?i)\.(?:ipynb|png|jpe?g|gif|webp|docx|xlsx|pptx|pdf)\b',command): return None
-    parts=pipeline(command)
-    if not parts: return None
-    groups=[]
+def _read_groups(command):
+    """Reject instructions, media, execution structure, and non-reader pipelines."""
+    if instruction_path(command):
+        return None
+    if re.search(r'(?i)\.(?:ipynb|png|jpe?g|gif|webp|docx|xlsx|pptx|pdf)\b', command):
+        return None
+    parts = pipeline(command)
+    if not parts:
+        return None
+    groups = []
     for part in parts:
-        try: tokens=[x.strip('"\'') for x in shlex.split(part,posix=False)]
-        except ValueError: return None
-        if not tokens: return None
-        name=tokens[0].lower()
-        if name not in READERS|HELPERS: return None
-        if re.search(r'(?i)--files\b|--files-with(?:out)?-matches|--count|(?:^|\s)-[lcL]\b|--pre\b|--exec\b',part): return None
-        groups.append((name,tokens[1:]))
-    if not any(name in READERS for name,_ in groups): return None
-    source=None; start=1; limit=None; tail=False
-    first,args=groups[0]
-    if first=='sed' and len(args)>=3 and args[0]=='-n':
-        match=re.fullmatch(r'(\d+)(?:,(\d+))?p',args[1])
+        try:
+            tokens = [token.strip('"\'') for token in shlex.split(part, posix=False)]
+        except ValueError:
+            return None
+        if not tokens or tokens[0].lower() not in READERS | HELPERS:
+            return None
+        if re.search(
+            r'(?i)--files\b|--files-with(?:out)?-matches|--count|'
+            r'(?:^|\s)-[lcL]\b|--pre\b|--exec\b',
+            part,
+        ):
+            return None
+        groups.append((tokens[0].lower(), tokens[1:]))
+    return groups if any(name in READERS for name, _ in groups) else None
+
+
+def _source_arguments(args):
+    """Read source operands and limits without executing shell arguments."""
+    positional, limit, tail = [], None, False
+    index = 0
+    while index < len(args):
+        argument = args[index]
+        option = argument.lower()
+        has_value = index + 1 < len(args)
+        if option in ('-literalpath', '-path') and has_value:
+            positional.append(args[index + 1])
+            index += 2
+            continue
+        if option in ('-totalcount', '-head', '-first', '-n') and has_value:
+            try:
+                limit = int(args[index + 1])
+            except ValueError:
+                return None
+            index += 2
+            continue
+        if option == '-tail' and has_value:
+            tail = True
+            index += 2
+            continue
+        if option not in ('-raw', '-encoding', 'utf8', 'utf-8') and not argument.startswith('-'):
+            positional.append(argument)
+        index += 1
+    source = positional[0] if len(positional) == 1 else None
+    return source, limit, tail
+
+
+def read_plan(command):
+    groups = _read_groups(command)
+    if not groups:
+        return None
+    source, start, limit, tail = None, 1, None, False
+    first, args = groups[0]
+    if first == 'sed' and len(args) >= 3 and args[0] == '-n':
+        match = re.fullmatch(r'(\d+)(?:,(\d+))?p', args[1])
         if match:
-            source=args[-1]; start=int(match[1]); limit=int(match[2] or match[1])-start+1
-    if first in ('get-content','gc','cat','head','tail','nl','bat'):
-        positional=[]; i=0
-        while i<len(args):
-            arg=args[i]; lo=arg.lower()
-            if lo in ('-literalpath','-path') and i+1<len(args): positional.append(args[i+1]); i+=2; continue
-            if lo in ('-totalcount','-head','-first','-n') and i+1<len(args):
-                try: limit=int(args[i+1])
-                except ValueError: return None
-                i+=2; continue
-            if lo=='-tail' and i+1<len(args): tail=True; i+=2; continue
-            if lo not in ('-raw','-encoding','utf8','utf-8') and not arg.startswith('-'): positional.append(arg)
-            i+=1
-        if len(positional)==1: source=positional[0]
-        if first=='tail': tail=True
-    for name,args in groups[1:]:
-        if name=='select-object':
-            for key,attribute in (('-skip','start'),('-first','limit')):
-                lower=[s.lower() for s in args]
-                if key in lower:
-                    try: value=int(args[lower.index(key)+1])
-                    except (ValueError,IndexError): return None
-                    if attribute=='start': start=value+1
-                    else: limit=value
-    return dict(source=source,start=start,limit=limit,tail=tail,whole=source is not None and limit is None and not tail and len(groups)==1)
+            source, start = args[-1], int(match[1])
+            limit = int(match[2] or match[1]) - start + 1
+    if first in ('get-content', 'gc', 'cat', 'head', 'tail', 'nl', 'bat'):
+        parsed = _source_arguments(args)
+        if parsed is None:
+            return None
+        source, limit, tail = parsed
+        tail = tail or first == 'tail'
+    for name, args in groups[1:]:
+        if name != 'select-object':
+            continue
+        lower = [argument.lower() for argument in args]
+        for key, attribute in (('-skip', 'start'), ('-first', 'limit')):
+            if key not in lower:
+                continue
+            try:
+                value = int(args[lower.index(key) + 1])
+            except (ValueError, IndexError):
+                return None
+            if attribute == 'start':
+                start = value + 1
+            else:
+                limit = value
+    return dict(source=source, start=start, limit=limit, tail=tail,
+                whole=source is not None and limit is None and not tail and len(groups) == 1)
 
 
 def trim_json(value):

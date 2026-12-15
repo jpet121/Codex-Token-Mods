@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 import sys
 import time
-from store import NAMES, DATA, database, active, get, put, log, report, consume_full, save_original
-from routing import decision, reader_command, instruction_path, excerpts, text_blocks, paging
+from store import NAMES, database, active, get, put, log, consume_full
+from routing import decision
 
 
 def context(event, text):

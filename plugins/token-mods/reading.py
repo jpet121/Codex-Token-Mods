@@ -5,7 +5,7 @@ from store import save_original
 
 
 def source_notes(p):
-    path=Path(p['path']).resolve(); chunks=[]; gaps=[]
+    path=Path(p['path']).resolve(); gaps=[]
     if path.suffix.lower()=='.pdf':
         from pypdf import PdfReader
         if path.stat().st_size>32000000: raise ValueError('PDF exceeds 32 MB; use an explicit page/text export.')

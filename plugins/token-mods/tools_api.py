@@ -84,9 +84,6 @@ def handoff(db, p):
             + '\n\n## Recent results and remaining work\n' + '\n\n'.join((reply or '[missing or interrupted]')[:3500] for _,reply in rows[-3:])
             + '\n\n## Workspace, tools and references\n'+extra+'\n\n## Source record\n' + source + '\n')
     text=redact(text)
-    # Build the display from the redacted record too.
-    for pattern in (r'\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b',):
-        text=re.sub(pattern,'[secret removed]',text)
     if p.get('inspect'): return dict(text=text,session=session,evidence=evidence,exported=False)
     target = DATA/'handoffs'/(uuid.uuid4().hex+'.md'); target.parent.mkdir(exist_ok=True)
     target.write_text(text,encoding='utf-8')

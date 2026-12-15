@@ -76,12 +76,3 @@ def paging(value, prefix='', out=None):
 
 def instruction_path(text):
     return bool(re.search(r'(?i)(?:AGENTS|CLAUDE|SKILL)\.md|[/\\]skills[/\\]|[/\\]memor(?:y|ies)[/\\]|settings(?:\.local)?\.json|switches\.json|config\.toml', text))
-
-
-def reader_command(command):
-    # Intentionally narrow: arbitrary programs, pipelines, substitutions, writes and test output pass.
-    if instruction_path(command) or re.search(r'(?i)\.(?:ipynb|png|jpe?g|gif|webp|docx|xlsx|pptx|pdf)\b',command) or re.search(r'[|;&`\n]|\$\(|>', command):
-        return False
-    if re.search(r'(?i)(?:--files(?:-with(?:out)?-matches)?|--count|\s-[lcL]\b)', command):
-        return False
-    return bool(re.match(r'(?i)^\s*(?:Get-Content|gc|cat|head|tail|rg|grep)\s+', command))
