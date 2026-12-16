@@ -1,0 +1,158 @@
+name: Verified Windows and Linux release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'plugins/token-mods/.codex-plugin/plugin.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: token-mods-release
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Build installers from committed bytes
+        run: python scripts/package_release.py --output release-dist
+      - name: Read verified version
+        id: version
+        run: |
+          python - <<'PY'
+          import json, os
+          version=json.load(open('plugins/token-mods/.codex-plugin/plugin.json'))['version']
+          with open(os.environ['GITHUB_OUTPUT'],'a') as stream:
+              stream.write('tag=v'+version+'\n')
+          PY
+      - name: Create draft release and upload installers
+        run: >-
+          gh release create '${{ steps.version.outputs.tag }}'
+          release-dist/* --target "$GITHUB_SHA" --draft --prerelease
+          --title 'Codex Token Mods ${{ steps.version.outputs.tag }} — Windows + Linux'
+          --notes-file RELEASE_NOTES.md
+
+  verify-draft:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: Windows
+            binary: codex.exe
+          - os: ubuntu-latest
+            platform: Linux
+            binary: codex
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Install preserved-suite dependencies
+        run: python -m pip install -r requirements.txt 'reportlab>=4,<5'
+      - name: Prepare checksum-verified native Codex CLI
+        run: python scripts/bootstrap_codex.py "$RUNNER_TEMP/codex"
+      - name: Download draft assets and verify all tests and native installation
+        run: >-
+          python scripts/verify_release.py --tag '${{ needs.package.outputs.tag }}'
+          --draft --suites --codex "$RUNNER_TEMP/codex/bin/${{ matrix.binary }}"
+          --work "$RUNNER_TEMP/draft-install"
+          --report 'verification-draft-${{ matrix.platform }}.json'
+      - name: Retain actual verification results
+        run: >-
+          gh release upload '${{ needs.package.outputs.tag }}'
+          'verification-draft-${{ matrix.platform }}.json' --clobber
+
+  publish-candidate:
+    needs: [package, verify-draft]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Expose verified packages for anonymous download checks
+        run: >-
+          gh release edit '${{ needs.package.outputs.tag }}'
+          --draft=false --prerelease=true
+
+  verify-public-download:
+    needs: [package, publish-candidate]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: Windows
+            binary: codex.exe
+          - os: ubuntu-latest
+            platform: Linux
+            binary: codex
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Prepare native verification runtime
+        run: python scripts/bootstrap_codex.py "$RUNNER_TEMP/codex"
+      - name: Install a fresh anonymous public download
+        run: >-
+          python scripts/verify_release.py --tag '${{ needs.package.outputs.tag }}'
+          --codex "$RUNNER_TEMP/codex/bin/${{ matrix.binary }}"
+          --work "$RUNNER_TEMP/public-install"
+          --report 'verification-public-${{ matrix.platform }}.json'
+      - name: Retain fresh-download proof
+        run: >-
+          gh release upload '${{ needs.package.outputs.tag }}'
+          'verification-public-${{ matrix.platform }}.json' --clobber
+
+  promote-stable:
+    needs: [package, verify-public-download]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Mark the verified release stable and latest
+        run: >-
+          gh release edit '${{ needs.package.outputs.tag }}'
+          --prerelease=false --latest=true

@@ -3,6 +3,7 @@
 ## Check the current source
 
 Verify the December 16, 2026 build on Windows with Python 3.14.5 and Codex CLI 0.177.4.
+Verify native Ubuntu 24.04 installation with Python 3.12.3 and the Linux Codex CLI 0.177.4.
 Pass all 70 tests across seven preserved test files, plus the source-recovery replay.
 Preserve all 209 existing assertion sites and each original test file.
 
@@ -22,10 +23,10 @@ Verify both standard-library installation and the complete private image/PDF run
 Verify enabled native skill discovery, unchanged skill bytes, public help, and SessionStart references.
 Keep skill instructions at `plugins/token-mods/skills/SKILL.md`, containing-directory depth three.
 
-Keep all 336 callables within 40 physical lines, nesting three, and complexity eight under the recorded AST profile.
+Keep all 350 callables within 40 physical lines, nesting three, and complexity eight under the recorded AST profile.
 Resolve all 151 short-helper conflicts; preserve genuine reuse, required interfaces, and actual callbacks.
 Record source growth separately from numeric compliance; claim no code-size, runtime, token, or billing reduction.
-Verify production unused-import/local checks, 47 checksum entries, and local document links.
+Verify production unused-import/local checks, 55 checksum entries, and local document links.
 
 ## Repeat checks
 
@@ -46,6 +47,17 @@ py -3 test_installation.py
 Inspect [current public CI](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml) for its exact commit and platform results.
 Treat paid workers, live hook trust, minimum-Python runtime, and physical desktop interactions as separate acceptance checks.
 Keep the 70-test local result distinct from the 60-test CI matrix.
+
+## Verify release downloads
+
+Use Python 3.12 or later for the release packaging and verification utilities.
+Build Windows ZIP and Linux tar installers from committed source bytes; include the native launcher for each platform.
+Check downloaded archive hashes before extraction and all packaged source hashes afterward.
+Run all 70 preserved tests against each downloaded draft package in disposable copies.
+Install into isolated homes using each platform's default paths and complete private image/PDF runtime.
+Verify terminal status, native Codex skill discovery, twelve MCP tools, hook references, and owned removal.
+Publish a prerelease, repeat installation from anonymous public downloads, then promote it to stable only after both platforms pass.
+Inspect the release's four verification JSON assets for the exact test and installation outcomes.
 
 ## Preserve earlier evidence
 

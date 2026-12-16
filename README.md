@@ -3,12 +3,17 @@
 Keep useful context from large reads, recover exact sources, and carry work between Codex chats.
 Use nine helpers for read controls, handoffs, observed usage, bounded research, independent workers, and local image previews.
 
-![Recover a delivery decision from 2,001 lines and verify the saved original.](docs/images/social-preview.png)
+![Codex Token Mods for Windows and Linux, with an illustrated console excerpt and source controls.](docs/images/social-preview.png)
 
-## Install on Windows
+## Install on Windows or Linux
 
-Use Python 3.10 or later and a signed-in Codex CLI with plugin and hook support.
-Install the current source from `main`:
+Download the platform installer from [the latest release](https://github.com/jpet121/Codex-Token-Mods/releases/latest).
+Extract the Windows ZIP and run `Install-Windows.cmd`.
+Extract the Linux tar archive and run `bash install-linux.sh` inside your Linux distribution.
+Use `~/.local/bin/tokenmods` on Linux; add `~/.local/bin` to PATH if your shell omits it.
+
+Use Python 3.10 or later with venv support and a signed-in native Codex CLI.
+Alternatively, install current source from `main` on Windows:
 
 ```powershell
 git clone https://github.com/jpet121/Codex-Token-Mods.git
@@ -16,9 +21,11 @@ cd Codex-Token-Mods
 py -3 install.py
 ```
 
+On Linux, run `python3 install.py` instead; keep Windows and Linux installations and Codex homes separate.
+
 Review the hook changes in Codex, then start a fresh chat in your project folder.
 Ask **“Token Mods, status.”** or use `$token-tools` to select the control skill.
-Follow the [Windows guide](START_HERE.md) for prerequisites, upgrades, recovery, and removal.
+Follow the [installation guide](START_HERE.md) for platform prerequisites, upgrades, recovery, and removal.
 Keep the older [v1.1.0 release](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0) separate from the current source.
 
 ## Try three requests
@@ -59,8 +66,8 @@ Follow the [usage evidence rules](plugins/token-mods/skills/SKILL.md#explain-usa
 
 [![Offline checks](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml)
 
-The current build passes 70 local Windows tests and a source-preserving replay.
-Verify all seven original test files, isolated installation/recovery, and native skill discovery through [the verification record](VERIFICATION.md).
+Require all 70 preserved tests, isolated installation/recovery, and native skill discovery for each release platform.
+Inspect fresh-download proof files in [the release](https://github.com/jpet121/Codex-Token-Mods/releases/latest) and [the verification record](VERIFICATION.md).
 Keep local results, public CI, and older live-release evidence separate; claim no guaranteed token or billing savings.
 
 Credit Jan Petreczko for adapting the Claude toolkit to Codex.
