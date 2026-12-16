@@ -14,9 +14,8 @@ py -3 examples/replay_read.py
 Find delivery date `2026-12-03` in the extract.
 Check that the saved original matches the complete synthetic report, character for character.
 
-**[Download the Windows installer](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.1.0/Token-Mods-Windows-Team.zip)**
-· [Install and start](START_HERE.md)
-· [Release notes and checksum](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0)
+Install this rebuild from its source checkout using [the Windows guide](START_HERE.md).
+Keep the published v1.1.0 release separate from this unreleased build.
 
 ## Try three requests
 
@@ -59,6 +58,7 @@ Review handoffs before sharing them.
 
 [![Offline checks](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml)
 
-Inspect the [verification record](VERIFICATION.md) for 45 Windows/Linux offline checks, live Windows versions, limitations, and reproduction commands.
+Inspect the [verification record](VERIFICATION.md) for current rebuild checks, earlier release evidence, limitations, and reproduction commands.
 Credit Jan Petreczko for adapting the Claude toolkit to Codex.
-Retain the [upstream attribution and Model Router license](THIRD_PARTY_NOTICES.md).
+Credit [BenAI’s pack](https://benai.notion.site/Token-Saving-Mods-Pack-4111124570fe81728d6cc04294a399aa) for the token-saving ideas.
+Retain the [source attribution and Model Router license](THIRD_PARTY_NOTICES.md).

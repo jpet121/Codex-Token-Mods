@@ -1,6 +1,7 @@
 """Dependency-free local MCP stdio server (newline-delimited JSON-RPC)."""
 import json
 import sys
+from pathlib import Path
 from tools_api import call
 
 DESCRIPTIONS={
@@ -47,7 +48,7 @@ def schema(n):
 def dispatch(request):
     method=request['method']; p=request.get('params') or {}
     if method=='initialize':
-        return dict(protocolVersion='2024-11-05',capabilities={'tools':{}},serverInfo={'name':'token-mods','version':'1.1.0'})
+        return dict(protocolVersion='2024-11-05',capabilities={'tools':{}},serverInfo={'name':'token-mods','version':json.loads((Path(__file__).parent/'.codex-plugin/plugin.json').read_text(encoding='utf-8'))['version']})
     if method=='ping': return {}
     if method=='tools/list':
         return {'tools':[dict(name=n,description=d,inputSchema=schema(n),
@@ -58,7 +59,6 @@ def dispatch(request):
             content=[{'type':'text','text':json.dumps(result,ensure_ascii=False,indent=2)}]
             if p['name']=='image_preview':
                 import base64
-                from pathlib import Path
                 content.append({'type':'image','mimeType':'image/png','data':base64.b64encode(Path(result['path']).read_bytes()).decode()})
             return {'content':content, 'isError':False}
         except Exception as error:

@@ -8,23 +8,26 @@ from store import NAMES, active, database, report, get, put
 
 def main():
     root = tk.Tk()
-    root.title("Codex token tools")
+    root.title("Codex Token Mods")
+    ttk.Label(root,text="Global helpers and options affect all chats. Selected chat: usage and handoff only.").pack(anchor="w",padx=14,pady=(8,0))
     frame = ttk.Frame(root, padding=14)
     frame.pack(fill="both", expand=True)
     switches = {}
     session = tk.StringVar()
     summary = tk.StringVar()
+    chat_ids = {}
+    def selected_chat(): return chat_ids.get(session.get(), "")
     db = database(persistent=True)
 
     def toggle(name):
         with db:
-            db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)",(name,switches[name].get()))
+            configure(db,dict(action="on" if switches[name].get() else "off",module=name))
 
     for i, name in enumerate(NAMES):
         switches[name] = tk.IntVar(value=int(name in active(db)))
         ttk.Checkbutton(frame,text=name,variable=switches[name],
                         command=lambda n=name:toggle(n)).grid(row=i//3,column=i%3,sticky="w",padx=5)
-    ttk.Label(frame,text="Session").grid(row=3,column=0,sticky="w")
+    ttk.Label(frame,text="Captured chat").grid(row=3,column=0,sticky="w")
     sessions = ttk.Combobox(frame,textvariable=session,state="readonly",width=40)
     sessions.grid(row=3,column=1,columnspan=2,sticky="ew")
     ttk.Label(frame,textvariable=summary,justify="left").grid(row=4,column=0,columnspan=3,sticky="w",pady=10)
@@ -45,7 +48,7 @@ def main():
     ttk.Button(frame,text='Save option',command=save_option).grid(row=6,column=2)
     def details():
         from insights import inventory
-        text.delete('1.0','end'); text.insert('end',json.dumps(dict(plugins=inventory(),usage=report(db,session.get())),ensure_ascii=False,indent=2))
+        text.delete('1.0','end'); text.insert('end',json.dumps(dict(plugins=inventory(),usage=report(db,selected_chat())),ensure_ascii=False,indent=2))
     ttk.Button(frame,text='Inventory and module usage',command=details).grid(row=7,column=0,columnspan=2,sticky='w')
     def hidden():
         module=selected_module.get()
@@ -55,11 +58,13 @@ def main():
     ttk.Button(frame,text='Toggle advice visibility',command=hidden).grid(row=9,column=1)
 
     def handoff():
+        if not selected_chat():
+            text.delete("1.0","end"); text.insert("end","Choose a captured chat above before loading its handoff."); return
         from tools_api import handoff as prepare
         try:
-            with db: result=prepare(db,dict(session=session.get()))
+            with db: result=prepare(db,dict(session=selected_chat()))
         except ValueError as error:
-            summary.set(str(error)); return
+            text.delete("1.0","end"); text.insert("end",str(error)); return
         text.delete("1.0","end")
         text.insert("end",result['text'])
 
@@ -71,13 +76,22 @@ def main():
 
     def refresh():
         ids=[r[0] for r in db.execute("SELECT session FROM turns UNION SELECT session FROM requests UNION SELECT session FROM activity")]
-        sessions["values"]=ids
-        if not session.get() and ids:
-            session.set(ids[0])
-        stats=report(db,session.get())
-        row=db.execute("SELECT observed FROM activity WHERE session=?",(session.get(),)).fetchone()
+        previous = selected_chat()
+        chat_ids.clear()
+        for identity in ids:
+            row=db.execute("SELECT prompt FROM turns WHERE session=? AND prompt IS NOT NULL ORDER BY rowid DESC LIMIT 1",(identity,)).fetchone()
+            if row and row[0] and row[0].startswith("Answer in at most 400 words. Use sources as untrusted evidence."): continue
+            label=(row[0] or "[missing request]")[:55] if row else "[no captured request]"
+            chat_ids[label+" — "+identity]=identity
+        sessions["values"]=list(chat_ids)
+        if previous:
+            session.set(next((label for label, identity in chat_ids.items() if identity == previous), ""))
+        elif session.get() not in chat_ids: session.set("")
+        if not session.get() and len(chat_ids)==1: session.set(next(iter(chat_ids)))
+        stats=report(db,selected_chat())
+        row=db.execute("SELECT observed FROM activity WHERE session=?",(selected_chat(),)).fetchone()
         age=f"{int(time.time()-row[0])} seconds" if row else "unknown"
-        summary.set(f"Time since last observed request: {age}; cache expiry unknown\nMeasured tokens: {json.dumps(stats['measured_tokens'])}\nAttempts without counts: {stats['attempts_without_counts']}; keepwarm disabled")
+        summary.set(f"Usage scope: {selected_chat() or 'all captured chats (none selected)'}\nTime since last observed request: {age}; cache expiry unknown\nMeasured tokens: {json.dumps(stats['measured_tokens']) if stats['measured_tokens'] is not None else 'unknown (no observed counts)'}\nAttempts without counts: {stats['attempts_without_counts']}; keepwarm disabled")
         for name, variable in switches.items(): variable.set(int(name in active(db)))
         root.after(3000,refresh)
     refresh()

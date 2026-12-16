@@ -9,10 +9,24 @@ import sys
 import time
 
 
-def backend():
-    root=Path(os.environ.get('TOKEN_MODS_PLUGIN_DIR') or Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'CodexTokenMods/marketplace/plugins/token-mods')
+def selected_backend():
+    default=Path(os.environ.get('LOCALAPPDATA',Path.home()/'.local/share'))/'CodexTokenMods/marketplace'
+    marketplace=Path(os.environ.get('TOKEN_MODS_MARKETPLACE_DIR',default))
+    root=Path(os.environ.get('TOKEN_MODS_PLUGIN_DIR') or marketplace/'plugins/token-mods')
+    manifest=marketplace/'.agents/plugins/marketplace.json'
+    if not os.environ.get('TOKEN_MODS_PLUGIN_DIR') and manifest.exists():
+        data=json.loads(manifest.read_text(encoding='utf-8'))
+        item=next(x for x in data['plugins'] if x['name']=='token-mods')
+        source=item['source']; relative=source['path'] if isinstance(source,dict) else source
+        root=(marketplace/relative).resolve()
+        if not root.is_relative_to(marketplace.resolve()): raise ValueError('Plugin source escapes the selected marketplace.')
     if not (root/'tools_api.py').is_file():
-        raise ValueError('Token Mods is not installed here. Install the main 1.1.0 package first.')
+        raise ValueError('Token Mods is not installed here. Install the main Codex Token Mods package first.')
+    return root
+
+
+def backend():
+    root=selected_backend()
     sys.path.insert(0,str(root))
     from tools_api import call
     from store import database, NAMES
@@ -164,5 +178,12 @@ def main(argv=None):
 
 if __name__=='__main__':
     if hasattr(sys.stdout,'reconfigure'): sys.stdout.reconfigure(encoding='utf-8')
-    try: main()
+    try:
+        root=selected_backend()
+        config=root/'.mcp.json'
+        if config.exists():
+            interpreter=json.loads(config.read_text(encoding='utf-8'))['mcpServers']['token_mods']['command']
+            if normalized(interpreter)!=normalized(sys.executable):
+                os.execv(interpreter,[interpreter,'-B',str(Path(__file__).resolve()),*sys.argv[1:]])
+        main()
     except (ValueError,OSError,sqlite3.Error) as error: sys.exit(str(error))

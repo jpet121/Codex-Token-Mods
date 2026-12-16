@@ -38,3 +38,5 @@ jobs:
         run: python plugins/token-mods/test_flow.py
       - name: Check chat selection and reversible controls
         run: python easy-start/test_easy.py
+      - name: Check original integrity and failure preservation
+        run: python test_rebuild.py

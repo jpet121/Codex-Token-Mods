@@ -8,6 +8,7 @@ import time
 import uuid
 from store import NAMES, DEFAULTS, DATA, database, active, get, put, report, log, save_original
 from routing import decision, excerpts, paging, instruction_path
+from integrity import read_source, references
 
 
 def configure(db, p):
@@ -70,14 +71,15 @@ def handoff(db, p):
     raw = '\n\n'.join(f'## Turn {i}\nUser: {ask or "[missing]"}\nAssistant: {reply or "[missing or interrupted]"}' for i,(ask,reply) in enumerate(rows,1))
     from insights import workspace,redact
     raw = redact(raw)
-    source = save_original(raw, 'txt') if not p.get('inspect') else '[source export not created in inspect mode]'
     history=[dict(turn=r[0],tool=r[1],args=json.loads(r[2]),result=r[3]) for r in db.execute('SELECT turn,tool,args,summary FROM tool_history WHERE session=? ORDER BY ts',(session,))]
     evidence=dict(workspace=workspace(meta[0]) if meta and meta[0] else {},tools=history[-100:],tool_action_count=len(history),tool_history_truncated=len(history)>100)
+    evidence['source_checks'], evidence['evidence_gaps'] = references(history, DATA/'results')
     if len(history)>100 and not p.get('inspect'): evidence['full_tool_record']=save_original(redact(json.dumps(history,ensure_ascii=False)),'txt')
     paths=list(dict.fromkeys(re.findall(r'(?:[A-Za-z]:[/\\]|/)[^\n"<>]+',raw)))[:30]
     links=list(dict.fromkeys(re.findall(r'https?://[^\s)\]>]+',raw)))[:30]
     extra=redact(json.dumps(dict(evidence=evidence,paths=paths,links=links),ensure_ascii=False,indent=2))
-    if not p.get('inspect'): Path(source).write_text(raw+'\n\nWorkspace/tool evidence (observed now):\n'+extra,encoding='utf-8')
+    source = (save_original(raw+'\n\nWorkspace/tool evidence (observed now):\n'+extra, 'txt')
+              if not p.get('inspect') else '[source export not created in inspect mode]')
     text = (f'# Handoff draft\n\nSession: {session}\nWorking folder: {meta[0] if meta else "unknown"}\n'
             'This extractive draft includes requests and recent replies. Verify the workspace before continuing.\n\n'
             '## User requests (newest last)\n' + '\n'.join('- '+(ask or '[missing]')[:1200] for ask,_ in rows[-20:])
@@ -102,23 +104,24 @@ def input_read(db, p):
         except ImportError: raise ValueError('PDF support needs pypdf: py -3 -m pip install pypdf. No binary text was returned.')
         reader = PdfReader(path)
         start = p.get('page',1); count = p.get('pages',5)
-        if start < 1 or not 1 <= count <= 20: raise ValueError('Use a positive page and 1..20 pages.')
+        if type(start) is not int or type(count) is not int or not 1 <= start <= len(reader.pages) or not 1 <= count <= 20:
+            raise ValueError(f'Use a page within 1..{len(reader.pages)} and 1..20 pages.')
         text = '\n'.join(f'Page {i+1}: {reader.pages[i].extract_text() or "[no text; use visual inspection]"}' for i in range(start-1,min(start-1+count,len(reader.pages))))
         return dict(source=str(path),pages=len(reader.pages),selected=text,truncated=start-1+count < len(reader.pages))
     if action in ('full','range') or instruction_path(str(path)) or 'input-router' not in active(db,p.get('session','')):
-        with path.open('rb') as f: f.seek(offset); raw=f.read(limit)
+        raw, integrity, size = read_source(path, offset, limit, DATA/'results')
         if b'\0' in raw: raise ValueError('Binary/UTF-16 input needs a text export.')
-        return dict(source=str(path),offset=offset,end=offset+len(raw),size=path.stat().st_size,
-                    text=raw.decode('utf-8',errors='replace'),truncated=offset+len(raw)<path.stat().st_size,
+        return dict(source=str(path),offset=offset,end=offset+len(raw),size=size,integrity=integrity,
+                    text=raw.decode('utf-8',errors='replace'),truncated=offset+len(raw)<size,
                     exact_bytes_base64=__import__('base64').b64encode(raw).decode())
     if action != 'brief': raise ValueError('Input action is brief, range, full, or worker.')
     if path.stat().st_size > 8_000_000: raise ValueError('Use bounded range reads or an explicit worker for sources over 8 MB.')
-    raw=path.read_bytes()
+    raw, integrity, size = read_source(path, 0, 8_000_000, DATA/'results')
     if b'\0' in raw: raise ValueError('Binary input needs a text export.')
     text=raw.decode('utf-8-sig',errors='replace')
     if not get(db,'input_file',p.get('session','')):
         return input_read(db,{**p,'action':'range'})
-    result = dict(source=str(path),size=len(raw),extracts=excerpts(text,p.get('question',''),4200),
+    result = dict(source=str(path),size=size,integrity=integrity,extracts=excerpts(text,p.get('question',''),4200),
                   coverage='selected extracts only; request ranges for omitted evidence',pagination={})
     try: result['pagination']=paging(json.loads(text))
     except ValueError: pass
@@ -155,6 +158,7 @@ def call(name, p):
         cache=None
         if name=='input_router' and p.get('path'):
             source=Path(p['path']).resolve()
+            read_source(source, 0, 0, DATA/'results')
             with database() as db:
                 if module not in active(db,session): raise ValueError(module+' is off.')
                 policy={k:get(db,k,session) for k in ('model_quick','model_standard','model_deep','effort')}

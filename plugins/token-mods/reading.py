@@ -1,7 +1,8 @@
 """Chunked whole-source notes, including PDF text; every coverage gap is explicit."""
 from pathlib import Path
 from runner import run_worker
-from store import save_original
+from store import DATA, save_original
+from integrity import read_source
 
 
 def source_notes(p):
@@ -9,7 +10,9 @@ def source_notes(p):
     if path.suffix.lower()=='.pdf':
         from pypdf import PdfReader
         if path.stat().st_size>32000000: raise ValueError('PDF exceeds 32 MB; use an explicit page/text export.')
-        reader=PdfReader(path); texts=[]
+        from io import BytesIO
+        raw, _, _ = read_source(path, 0, 32000000, DATA/'results')
+        reader=PdfReader(BytesIO(raw)); texts=[]
         for i,page in enumerate(reader.pages[:200]):
             content=page.extract_text()
             if not content: gaps.append(dict(page=i+1,reason='No text layer; visual/OCR inspection required'))
@@ -18,7 +21,7 @@ def source_notes(p):
         text='\n'.join(texts); kind='PDF text layer; page labels refer to original PDF'
     else:
         if path.stat().st_size>8_000_000: raise ValueError('Source exceeds 8 MB. Use bounded range reads or a text export.')
-        raw=path.read_bytes()
+        raw, _, _ = read_source(path, 0, 8_000_000, DATA/'results')
         if b'\0' in raw: raise ValueError('Binary source needs a text export.')
         text=raw.decode('utf-8-sig',errors='replace'); kind='UTF-8 text; character offsets refer to the original decoded source'
     maximum=960000; reports=[]

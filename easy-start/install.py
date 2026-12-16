@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 
 SOURCE=Path(__file__).resolve().parent
 
@@ -26,6 +27,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--uninstall',action='store_true')
     p.add_argument('--destination',type=Path)
+    p.add_argument('--marketplace',type=Path,help='Use this registered marketplace root for the launcher.')
     p.add_argument('--skills-home',type=Path)
     p.add_argument('--no-path',action='store_true',help='Install the launcher without adding its folder to user PATH.')
     a=p.parse_args(argv)
@@ -34,7 +36,16 @@ def main(argv=None):
     if os.name=='nt' and dest.name!='easy-start': raise SystemExit('Choose an installation directory named easy-start so the portable launcher can find it.')
     skills=(a.skills_home or Path(os.environ.get('CODEX_HOME',Path.home()/'.codex'))/'skills').resolve()
     skill=skills/'token-tools'; bin_dir=dest.parent/'bin'; launcher=bin_dir/('tokenmods.cmd' if os.name=='nt' else 'tokenmods')
-    core=base/'marketplace/plugins/token-mods'
+    marketplace=(a.marketplace or dest.parent/'marketplace').resolve()
+    core=marketplace/'plugins/token-mods'
+    manifest=marketplace/'.agents/plugins/marketplace.json'
+    if manifest.exists():
+        data=json.loads(manifest.read_text(encoding='utf-8'))
+        item=next(x for x in data['plugins'] if x['name']=='token-mods')
+        source=item['source']; relative=source['path'] if isinstance(source,dict) else source
+        core=(marketplace/relative).resolve()
+        if not core.is_relative_to(marketplace.resolve()): raise SystemExit('Plugin source escapes this marketplace.')
+
     if dest==core or core in dest.parents: raise SystemExit('The easy interface must stay outside the existing hook plugin.')
     state=dest/'installation.json'
     saved=json.loads(state.read_text(encoding='utf-8')) if state.exists() else None
@@ -54,7 +65,8 @@ def main(argv=None):
             try: folder.rmdir()
             except OSError: pass
         print('Removed the easy interface. Token Mods, hooks and recorded chats remain installed.'); return
-    if not (core/'tools_api.py').is_file() and not a.destination: raise SystemExit('Install the main Token Mods 1.1.0 package first.')
+    if not (core/'tools_api.py').is_file() and not a.destination: raise SystemExit('Install the main Codex Token Mods package first.')
+    if (dest/'tokenmods.py').exists() and not saved: raise SystemExit('An existing interface file is present; refusing to replace it.')
     if skill.exists() and not saved: raise SystemExit('An existing token-tools skill is present; refusing to replace it.')
     if launcher.exists() and not saved: raise SystemExit('An existing tokenmods launcher is present; refusing to replace it.')
     dest.mkdir(parents=True,exist_ok=True); skill.mkdir(parents=True,exist_ok=True); bin_dir.mkdir(parents=True,exist_ok=True)
@@ -63,11 +75,21 @@ def main(argv=None):
         if target.exists() and saved and hashlib.sha256(target.read_bytes()).hexdigest()!=saved['files'].get(str(target)):
             backup=dest/(target.name+'.before-'+hashlib.sha256(target.read_bytes()).hexdigest()[:10]); shutil.copy2(target,backup)
         shutil.copy2(source,target); files[str(target)]=hashlib.sha256(target.read_bytes()).hexdigest()
+    if launcher.exists() and saved and hashlib.sha256(launcher.read_bytes()).hexdigest()!=saved['files'].get(str(launcher)):
+        backup=dest/(launcher.name+'.before-'+hashlib.sha256(launcher.read_bytes()).hexdigest()[:10]); shutil.copy2(launcher,backup)
+    interpreter=sys.executable
+    runtime_config=core/'.mcp.json'
+    if runtime_config.exists():
+        interpreter=json.loads(runtime_config.read_text(encoding='utf-8'))['mcpServers']['token_mods']['command']
     if os.name=='nt':
-        launcher.write_text('@echo off\r\nrem token-mods-easy-start\r\nsetlocal\r\nset "PYTHONUTF8=1"\r\n"%LOCALAPPDATA%\\CodexTokenMods\\runtime\\Scripts\\python.exe" "%~dp0..\\easy-start\\tokenmods.py" %*\r\n',encoding='ascii',newline='')
+        command='@echo off\r\nrem token-mods-easy-start\r\nsetlocal\r\nset "PYTHONUTF8=1"\r\n'
+        command+='set "TOKEN_MODS_MARKETPLACE_DIR='+str(marketplace)+'"\r\n'
+        command+='"'+interpreter+'" "%~dp0..\\easy-start\\tokenmods.py" %*\r\n'
+        launcher.write_text(command,encoding='utf-8',newline='')
     else:
         import shlex
-        launcher.write_text('#!/bin/sh\nexec python3 '+shlex.quote(str(dest/'tokenmods.py'))+' "$@"\n',encoding='utf-8'); launcher.chmod(0o755)
+        command='#!/bin/sh\nexport TOKEN_MODS_MARKETPLACE_DIR='+shlex.quote(str(marketplace))+'\nexec '+shlex.quote(interpreter)+' '+shlex.quote(str(dest/'tokenmods.py'))+' "$@"\n'
+        launcher.write_text(command,encoding='utf-8'); launcher.chmod(0o755)
     files[str(launcher)]=hashlib.sha256(launcher.read_bytes()).hexdigest()
     added=bool(saved and saved.get('path_added'))
     if os.name=='nt' and not a.no_path:

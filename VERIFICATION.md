@@ -1,5 +1,16 @@
 # Verify Token Mods
 
+## Check this unreleased rebuild
+
+Run the original 45 offline tests and replay below, then `py -3 test_rebuild.py`.
+Exercise eleven additional checks for startup, integrity, exact ranges, legacy recovery, handoff gaps, global full, PDFs, and failed writes.
+Run `py -3 test_installation.py` with Codex CLI available for nine isolated registration/recovery checks.
+Expect those registration checks to create private temporary Codex homes without starting model turns.
+
+Keep existing released-build evidence separate from current rebuild evidence.
+Treat paid workers, native hook trust, other platforms, and intended-person acceptance as unverified until exercised on this build.
+Review the draft pull request for current test, cleanup, review, and acceptance status.
+
 ## Inspect recorded offline checks
 
 Read the [public Windows/Linux run](https://github.com/jpet121/Codex-Token-Mods/actions/runs/45658697476), using Python 3.12.

@@ -1,4 +1,5 @@
-"""Shared, transactional state. Never stores credentials or edits Codex configuration."""
+"""Keep transactional local state, including raw captured text; never edit host configuration."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -67,9 +68,11 @@ def log(db, session, module, action, **detail):
 
 def consume_full(db, module, session):
     key = module + ':full'
-    if get(db, key, session):
-        put(db, key, False, session)
-        return True
+    for scope in (session, '') if session else ('',):
+        consumed = db.execute('DELETE FROM options WHERE scope=? AND name=? AND value=?',
+                              (scope, key, 'true'))
+        if consumed.rowcount:
+            return True
     return False
 
 
@@ -127,5 +130,11 @@ def save_original(value, extension='json'):
     folder = DATA / 'results'
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = folder / (uuid.uuid4().hex + '.' + extension)
-    path.write_text(json.dumps(value, ensure_ascii=False) if extension == 'json' else value, encoding='utf-8')
+    raw = (json.dumps(value, ensure_ascii=False) if extension == 'json' else value).encode('utf-8')
+    with path.open('xb') as stream:
+        stream.write(raw)
+    identity = dict(kind='token-mods-original', schema=1, size=len(raw),
+                    sha256=hashlib.sha256(raw).hexdigest())
+    with Path(str(path) + '.integrity.json').open('x', encoding='utf-8') as stream:
+        json.dump(identity, stream)
     return str(path.resolve())
