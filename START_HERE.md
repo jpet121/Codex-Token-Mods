@@ -7,7 +7,7 @@ Check `py -3 --version` and `codex --version` in PowerShell.
 Start `codex` and sign in if needed.
 Find installers at [Codex CLI](https://developers.openai.com/codex/cli/) and [Python for Windows](https://www.python.org/downloads/windows/).
 
-1. Check out this branch or extract its source archive; open PowerShell beside `install.py`.
+1. Check out `main` or extract the current source archive; open PowerShell beside `install.py`.
 2. Run `py -3 install.py`.
    Allow dependency downloads into the private runtime and the optional `tokenmods` launcher addition to your user PATH.
 3. Review nine `token-mods@local-token-tools` hooks in **Settings → Hooks** or `/hooks`.
@@ -37,12 +37,10 @@ Read PDF text layers; use separate visual inspection or text recognition for sca
 ## Upgrade and recover
 
 Run `py -3 install.py` again from the new checkout.
-Leave Token Mods plugin settings unchanged until installation finishes.
-Allow the same condition during recovery; preserve the journal if installation stops.
+Leave plugin settings unchanged during installation and recovery; preserve an interrupted installation's journal.
 Keep the registered marketplace root, including a legacy installation at `%LOCALAPPDATA%\CodexTokenMods\marketplace`.
 Create each source version and private runtime directly beneath `marketplace/versions/<identity>`.
-Retain earlier sources, runtime paths, host cache versions, and chat records.
-Preserve existing plugin enabled/disabled intent and unrelated Codex settings.
+Preserve prior sources, runtimes, host caches, chat records, plugin choices, and unrelated Codex settings.
 Review changed hooks through Codex; start a fresh chat to load the selected build.
 
 Inspect `marketplace/installation-journal.json` after an interrupted activation.
@@ -64,9 +62,8 @@ Keep captured prompts, replies, connector content, and handoff files private; th
 
 ## Remove
 
-Run `py -3 install.py --uninstall` from the extracted folder.
-Unregister the plugin and remove owned easy-interface files and its PATH entry.
-Retain core source, runtime, backups, and captured chat records on disk.
+Run `py -3 install.py --uninstall` to unregister the plugin and remove its owned interface and PATH entry.
+Retain core source, runtimes, backups, and captured chats.
 Run `py -3 easy-start/install.py --uninstall` to remove only the easy interface.
 
 [Project overview](README.md) · [Verification and tested versions](VERIFICATION.md)

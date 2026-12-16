@@ -1,37 +1,35 @@
 # Verify Token Mods
 
-## Check this unreleased rebuild
+## Check the current source
 
-Run the original 45 offline tests and replay below, then `py -3 test_rebuild.py`.
-Exercise fourteen additional checks for startup, integrity, exact ranges, handoff gaps, global full, PDFs, failed writes, and free research status.
-Run `py -3 test_installation.py` with Codex CLI available for ten isolated registration/recovery checks.
-Expect those registration checks to create private temporary Codex homes without starting model turns.
+Verify the December 16, 2026 build on Windows with Python 3.14.5 and Codex CLI 0.177.4.
+Pass all 70 tests across seven preserved test files, plus the source-recovery replay.
+Preserve all 209 existing assertion sites and each original test file.
 
-Keep existing released-build evidence separate from current rebuild evidence.
-Treat paid workers, native hook trust, other platforms, and intended-person acceptance as unverified until exercised on this build.
-Review the draft pull request for current test, cleanup, review, and acceptance status.
-
-## Inspect recorded offline checks
-
-Read the [public Windows/Linux run](https://github.com/jpet121/Codex-Token-Mods/actions/runs/45658697476), using Python 3.12.
-Confirm 45 passing tests per platform and a successful synthetic 2,001-line source-recovery replay.
-Check that the extract retained the delivery decision and the recovered original matched the complete input.
-Treat these runs as offline evidence; expect no paid models or signed-in Codex sessions.
-
-| Suite | Tests per platform | Coverage |
+| Suite | Tests | Coverage |
 | --- | ---: | --- |
-| Core integration | 16 | Hook events, local tool server, full source recovery, PDF text, image previews, and usage records |
-| Completion checks | 17 | Handoffs, source handling, worker input, usage comparison, and recovery paths |
-| Flow checks | 5 | Routing, extraction, image previews, and simulated worker events |
-| Easy interface | 7 | Project/chat selection, reversible pause, and settings changed while paused |
+| Core integration | 16 | Hooks, tool server, full-source recovery, PDF text, images, and usage |
+| Completion | 17 | Handoffs, worker input, source notes, and usage comparison |
+| Flow | 5 | Routing, extraction, previews, and simulated worker events |
+| Easy interface | 7 | Chat selection, reversible pause, and manual setting changes |
+| Rebuild regressions | 14 | Integrity, incomplete evidence, installation boundaries, and failure preservation |
+| Malformed event regression | 1 | Invalid event accounting and preserved valid neighbors |
+| Isolated installation/recovery | 10 | Codex registration, interruption, concurrent settings, upgrades, and owned removal |
 
-Inspect the [initial run](https://github.com/jpet121/Codex-Token-Mods/actions/runs/45658085302) for the fixture's accidental Codex executable dependency.
-Use the running Python executable for its simulated process; retain the configured Codex CLI requirement for production workers.
+Run the first six suites in offline CI: 60 tests per configured platform.
+Run installation checks with the installed Codex CLI; make no model turns.
+Verify both standard-library installation and the complete private image/PDF runtime in isolated Codex homes.
+Verify enabled native skill discovery, unchanged skill bytes, public help, and SessionStart references.
+Keep skill instructions at `plugins/token-mods/skills/SKILL.md`, containing-directory depth three.
 
-## Repeat offline checks
+Keep all 336 callables within 40 physical lines, nesting three, and complexity eight under the recorded AST profile.
+Resolve all 151 short-helper conflicts; preserve genuine reuse, required interfaces, and actual callbacks.
+Record source growth separately from numeric compliance; claim no code-size, runtime, token, or billing reduction.
+Verify production unused-import/local checks, 47 checksum entries, and local document links.
 
-Use a disposable source checkout; expect core integration tests to write machine-specific hook paths there.
-Install runtime dependencies and the PDF fixture before running all suites:
+## Repeat checks
+
+Use a disposable checkout; expect core tests to write machine-specific hook configuration inside that copy.
 
 ```powershell
 py -3 -m pip install -r requirements.txt "reportlab>=4,<5"
@@ -40,26 +38,29 @@ py -3 test_suite.py
 py -3 test_completion.py
 py -3 plugins/token-mods/test_flow.py
 py -3 easy-start/test_easy.py
+py -3 test_rebuild.py
+py -3 test_cleanup.py
+py -3 test_installation.py
 ```
 
-## Inspect released Windows evidence
+Inspect [current public CI](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml) for its exact commit and platform results.
+Treat paid workers, live hook trust, minimum-Python runtime, and physical desktop interactions as separate acceptance checks.
+Keep the 70-test local result distinct from the 60-test CI matrix.
 
-Read the [Windows release](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0) for live checks with:
+## Preserve earlier evidence
 
-- Codex CLI `0.171.0-alpha.13`.
-- Desktop package `26.1117.4957.0`.
-- Extraction, PDF text/reuse, sourced research, independent models, effort ownership, previews, compaction, handoffs, and usage reconciliation.
-- Plain-language operation across projects, with hook trust, approval settings, and sandbox protections active.
+Inspect the [earlier Windows/Linux run](https://github.com/jpet121/Codex-Token-Mods/actions/runs/45658697476) for 45 checks per platform on Python 3.12.
+Inspect the [earlier rebuild run](https://github.com/jpet121/Codex-Token-Mods/actions/runs/49717293414) for 59 offline checks per platform.
+Keep those historical runs separate from the latest source.
 
+Read the [v1.1.0 Windows release](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0) for its earlier live checks.
+Retain its recorded Codex CLI `0.171.0-alpha.13` and desktop package `26.1117.4957.0` versions.
 Keep live Linux and macOS acceptance open.
-
-Compare the published installer ZIP against SHA-256:
+Compare that legacy installer ZIP against its recorded SHA-256:
 
 ```text
 bc33e35fd110a4db5a33d98d16101a26b96c956d2d3db67a05275cbe14359b45
 ```
 
-Distinguish release verification from current source verification.
-Consult the recorded fresh-download check: it matched that digest and all 38 internal manifest entries.
-Use [SHA256SUMS.txt](SHA256SUMS.txt) to verify stored repository bytes, as supplied in GitHub source archives.
+Use [SHA256SUMS.txt](SHA256SUMS.txt) for current repository bytes, as supplied in GitHub source archives.
 Expect checkout line endings to vary with Git configuration.

@@ -1,4 +1,5 @@
 """Read local evidence and report Codex CLI usage with Python 3.9+."""
+
 import argparse
 import json
 import os
@@ -7,51 +8,40 @@ from pathlib import Path
 from store import counts as validated_counts
 
 
-def excerpt(args):
-    with args.file.open("rb") as stream:
-        size = os.fstat(stream.fileno()).st_size
-        start = max(0, size - args.limit) if args.tail else args.offset
-        if start > size:
-            raise ValueError("Offset is beyond the end of the file.")
-        stream.seek(start)
-        data = stream.read(args.limit)
-    if b"\x00" in data:
-        raise ValueError("Use a text export for binary or UTF-16 input.")
-    print(f"{args.file} | bytes [{start}, {start + len(data)}) of {size}")
-    print(data.decode("utf-8", errors="replace"))
-
-
-def event_stream(path):
-    with path.open('rb') as raw: prefix=raw.read(2)
-    encoding='utf-16' if prefix in (b'\xff\xfe',b'\xfe\xff') else 'utf-8-sig'
-    return path.open(encoding=encoding)
-
-
-def parsed_events(stream):
-    for number,line in enumerate(stream,1):
-        if not line.strip(): continue
-        event=json.loads(line)
-        if not isinstance(event,dict): raise ValueError(f'Invalid event at line {number}')
-        yield number,event
-
-
 def usage(args):
-    totals=dict(input_tokens=0,cached_input_tokens=0,output_tokens=0)
-    completed=failed=started=0
-    with event_stream(args.file) as stream:
-        for number,event in parsed_events(stream):
-            kind=event.get('type'); started+=kind=='turn.started'; failed+=kind=='turn.failed'
-            if kind!='turn.completed': continue
-            counts=validated_counts(event.get('usage'))
-            if counts is None: raise ValueError(f'Invalid usage record at line {number}')
-            for key in totals: totals[key]+=counts[key]
-            completed+=1
-    print(json.dumps(dict(completed_turns=completed, failed_turns=failed,
-                          started_turns=started, **totals,
-                          uncached_input_tokens=totals["input_tokens"] -
-                          totals["cached_input_tokens"]), indent=2))
-    if not completed or failed or started != completed:
-        raise ValueError("Incomplete or failed run. Exclude from savings comparisons.")
+    with args.file.open('rb') as raw:
+        prefix = raw.read(2)
+    encoding = {b'\xff\xfe': 'utf-16', b'\xfe\xff': 'utf-16'}.get(prefix, 'utf-8-sig')
+    totals = dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)
+    completed = failed = started = 0
+    with args.file.open(encoding=encoding) as stream:
+        for number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            event = json.loads(line)
+            if not isinstance(event, dict):
+                raise ValueError(f'Invalid event at line {number}')
+            kind = event.get('type')
+            started += kind == 'turn.started'
+            failed += kind == 'turn.failed'
+            if kind != 'turn.completed':
+                continue
+            counts = validated_counts(event.get('usage'))
+            if counts is None:
+                raise ValueError(f'Invalid usage record at line {number}')
+            for key in totals:
+                totals[key] += counts[key]
+            completed += 1
+    report = dict(
+        completed_turns=completed,
+        failed_turns=failed,
+        started_turns=started,
+        **totals,
+        uncached_input_tokens=totals['input_tokens'] - totals['cached_input_tokens'],
+    )
+    print(json.dumps(report, indent=2))
+    if (completed == 0, failed == 0, started == completed) != (False, True, True):
+        raise ValueError('Incomplete or failed run. Exclude from savings comparisons.')
 
 
 def main():
@@ -68,8 +58,20 @@ def main():
     args = parser.parse_args()
     if args.command == "excerpt":
         if args.limit < 1 or args.limit > 65536 or args.offset < 0:
-            parser.error("Use a nonnegative offset and a limit of 1 through 65536 bytes.")
-        excerpt(args)
+            parser.error(
+                "Use a nonnegative offset and a limit of 1 through 65536 bytes."
+            )
+        with args.file.open("rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            start = max(0, size - args.limit) if args.tail else args.offset
+            if start > size:
+                raise ValueError("Offset is beyond the end of the file.")
+            stream.seek(start)
+            data = stream.read(args.limit)
+        if b"\x00" in data:
+            raise ValueError("Use a text export for binary or UTF-16 input.")
+        print(f"{args.file} | bytes [{start}, {start + len(data)}) of {size}")
+        print(data.decode("utf-8", errors="replace"))
     else:
         usage(args)
 
