@@ -114,4 +114,3 @@ def selected_plugin(destination):
     if not plugin.is_relative_to(destination.resolve()):
         raise ValueError("Owned plugin source escapes its marketplace.")
     return plugin
-

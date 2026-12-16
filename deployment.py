@@ -226,4 +226,3 @@ def activate(destination, record, registered, cli):
             save_journal(destination, record, "recovery-required")
             raise RuntimeError(f"{error}; scoped recovery stopped: {recovery}. Inspect {destination / 'installation-journal.json'}") from error
         raise
-

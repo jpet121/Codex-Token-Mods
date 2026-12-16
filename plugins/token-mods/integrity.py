@@ -74,4 +74,3 @@ def references(values, folder):
         except (ValueError, OSError) as error:
             gaps.append(dict(source=value, error=str(error), recovery='Retrieve the original source again; captured evidence is incomplete.'))
     return checks, gaps
-
