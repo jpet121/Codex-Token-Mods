@@ -152,6 +152,16 @@ class Recovery(unittest.TestCase):
         self.assertIn('integrity mismatch', result.stderr)
         self.assertNotIn('Worker must not run', result.stderr)
 
+    def test_handoff_checks_multiple_original_markers_on_one_line(self):
+        self.draft()
+        folder = self.root/'state/results'
+        marker = f'Full original JSON: {folder / "one.txt"}; Full original JSON: {folder / "two.txt"}'
+        self.event('PostToolUse', tool_name='Read', tool_input={}, tool_response=marker)
+        result = self.tool('handoff_read', session='captured')
+        self.assertEqual({Path(g['source']).name for g in result['evidence']['evidence_gaps']},
+                         {'one.txt', 'two.txt'})
+        self.assertFalse(result['exported'])
+
     def test_metadata_write_failure_keeps_original_host_result(self):
         source = self.root / "large.txt"
         text = "Keep the delivery postponed pending review.\n" * 400

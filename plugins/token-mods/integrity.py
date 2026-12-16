@@ -65,9 +65,12 @@ def references(values, folder):
         if isinstance(value, dict): pending.extend(value.values())
         elif isinstance(value, list): pending.extend(value)
         elif isinstance(value, str):
-            for candidate in [value, *pattern.findall(value)]:
+            candidates = [value]
+            for part in re.split(r'(?:Full original JSON|Original source):\s*', value, flags=re.I):
+                candidates.extend(pattern.findall(part))
+            for candidate in candidates:
                 try:
-                    path = Path(candidate.rstrip(').,;'))
+                    path = Path(candidate.strip().rstrip(').,;'))
                     if not path.is_absolute(): continue
                     if path.drive.startswith('\\\\') and path.drive.casefold() != root.drive.casefold(): continue
                     path = path.resolve()
