@@ -1,4 +1,4 @@
-# Install Token Mods on Windows
+# Install Token Mods on Windows or Linux
 
 ## Prepare
 
@@ -16,6 +16,27 @@ Find installers at [Codex CLI](https://developers.openai.com/codex/cli/) and [Py
    Prefix the request with `$token-tools` if Codex needs help selecting the skill.
 
 ## Use across projects
+
+### Install on Linux
+
+Install a native Linux Codex CLI; a Windows installation does not supply the Linux runtime.
+Use Python 3.10 or later with venv support; install `python3-venv` on Ubuntu/Debian when needed.
+Download and extract the Linux archive from [the latest release](https://github.com/jpet121/Codex-Token-Mods/releases/latest).
+Run these commands inside the extracted folder:
+
+```bash
+bash install-linux.sh
+export PATH="$HOME/.local/bin:$PATH"
+tokenmods --json --everywhere
+```
+
+Sign in to Codex within Linux and review the registered hooks through that host.
+Start a fresh Codex session in your Linux project and ask “Token Mods, status.”
+
+Keep Windows and Linux installations and Codex homes separate, including when using WSL.
+Install `python3-tk` separately if you want the optional graphical panel.
+
+### Use the installed controls
 
 Open a new terminal to receive the PATH change.
 Run commands in your project folder; select a chat by topic when several captured chats share that folder.

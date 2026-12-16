@@ -38,9 +38,14 @@ def install_paths(a, dest):
     )
     skills = next(filter(None, skill_homes)).resolve()
     skill = skills / "token-tools"
-    bin_dir = dest.parent / "bin"
-    launcher = bin_dir / ("tokenmods.cmd" if os.name == "nt" else "tokenmods")
-    marketplace = (a.marketplace or dest.parent / "marketplace").resolve()
+    bin_dir = (
+        dest.parent / "bin"
+        if os.name == "nt" or a.destination
+        else Path.home() / ".local/bin"
+    )
+    launcher = bin_dir / {"nt": "tokenmods.cmd", "posix": "tokenmods"}[os.name]
+    roots = (a.marketplace, dest.parent / "marketplace")
+    marketplace = next(filter(None, roots)).resolve()
     core = marketplace / "plugins/token-mods"
     manifest = marketplace / ".agents/plugins/marketplace.json"
     if manifest.exists():
@@ -215,10 +220,10 @@ def parse_install_options(argv):
         help="Install the launcher without adding its folder to user PATH.",
     )
     a = p.parse_args(argv)
-    base = (
-        Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local/share"))
-        / "CodexTokenMods"
-    )
+    base = {
+        "nt": Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local/share")) / "CodexTokenMods",
+        "posix": Path.home() / ".local/share/codex-token-mods",
+    }[os.name]
     destinations = (a.destination, base / "easy-start")
     dest = next(filter(None, destinations)).resolve()
     c = install_paths(a, dest)

@@ -12,10 +12,10 @@ import time
 
 
 def selected_backend():
-    default = (
-        Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local/share"))
-        / "CodexTokenMods/marketplace"
-    )
+    default = {
+        "nt": Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local/share")) / "CodexTokenMods/marketplace",
+        "posix": Path.home() / ".local/share/codex-token-mods/marketplace",
+    }[os.name]
     marketplace = Path(os.environ.get("TOKEN_MODS_MARKETPLACE_DIR", default))
     directory = os.environ.get("TOKEN_MODS_PLUGIN_DIR")
     roots = (directory, marketplace / "plugins/token-mods")
