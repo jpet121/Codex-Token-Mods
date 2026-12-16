@@ -1,34 +1,32 @@
-# Token Mods for Codex
+# Codex Token Mods — Windows and Linux
 
 Keep useful context from large reads, recover exact sources, and carry work between Codex chats.
-Use nine helpers for read controls, handoffs, observed usage, bounded research, independent workers, and local image previews.
+Use nine helpers for read controls, handoffs, observed usage, bounded research, independent workers, and image previews.
 
-![Codex Token Mods for Windows and Linux, with an illustrated console excerpt and source controls.](docs/images/social-preview.png)
+## Download v1.2.0
 
-## Install on Windows or Linux
+**[v1.2.0 is the current stable release.](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.2.0)**
 
-Download the platform installer from [the latest release](https://github.com/jpet121/Codex-Token-Mods/releases/latest).
-Extract the Windows ZIP and run `Install-Windows.cmd`.
-Extract the Linux tar archive and run `bash install-linux.sh` inside your Linux distribution.
-Use `~/.local/bin/tokenmods` on Linux; add `~/.local/bin` to PATH if your shell omits it.
+| Platform | Download | Run after extraction |
+| --- | --- | --- |
+| **Windows** | [Windows installer ZIP](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/Codex-Token-Mods-1.2.0-Windows.zip) | `Install-Windows.cmd` |
+| **Linux** | [Linux installer tarball](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/Codex-Token-Mods-1.2.0-Linux.tar.gz) | `bash install-linux.sh` |
 
-Use Python 3.10 or later with venv support and a signed-in native Codex CLI.
-Alternatively, install current source from `main` on Windows:
+[Download checksums](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/SHA256SUMS-release.txt) · [Installation, upgrades, and removal](START_HERE.md)
 
-```powershell
-git clone https://github.com/jpet121/Codex-Token-Mods.git
-cd Codex-Token-Mods
-py -3 install.py
-```
+Both packages passed all **70 preserved tests** on their respective platforms.
+Fresh public downloads passed native Codex discovery, tools, hooks, private image/PDF runtime, and removal checks.
+Inspect [the release verification](VERIFICATION.md#published-v120-results) for the exact Windows and Ubuntu results.
 
-On Linux, run `python3 install.py` instead; keep Windows and Linux installations and Codex homes separate.
+![Windows and Linux console excerpt showing Token Mods status and full-result controls.](docs/images/social-preview.png)
 
-Review the hook changes in Codex, then start a fresh chat in your project folder.
-Ask **“Token Mods, status.”** or use `$token-tools` to select the control skill.
-Follow the [installation guide](START_HERE.md) for platform prerequisites, upgrades, recovery, and removal.
-Keep the older [v1.1.0 release](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0) separate from the current source.
+## Start using Token Mods
 
-## Try three requests
+Use Python 3.10 or later with venv support and a signed-in native Codex CLI on each operating system.
+Review changed hooks in Codex, then start a fresh chat in your project folder.
+Ask **“Token Mods, status.”** or select `$token-tools`.
+On Linux, add `~/.local/bin` to PATH if your shell omits it.
+Keep Windows and Linux installations and Codex homes separate, including when using WSL.
 
 | Ask Codex | Check the result |
 | --- | --- |
@@ -57,19 +55,24 @@ Pause and restore chat choices with `tokenmods pause` and `tokenmods resume`; ad
 
 Recover saved originals with full or bounded byte-range reads; verify their size and SHA-256 sidecars.
 Review incomplete extracts and handoffs before using exact wording or sharing sensitive content.
-Keep captured records private under `%USERPROFILE%\.codex-token-mods`.
+Keep captured records private under `~/.codex-token-mods`, using your operating system's home directory.
 Leave automatic paid notes off unless explicitly enabled; expect requested workers to consume your Codex account usage.
 Retain normal approvals, sandbox protections, and manual model/effort choices.
 Follow the [usage evidence rules](plugins/token-mods/skills/SKILL.md#explain-usage) before interpreting savings.
 
-## Verify and credit
+## Install from source
+
+Clone this repository and open its folder.
+Run `py -3 install.py` on Windows or `python3 install.py` on Linux.
+Use the [platform guide](START_HERE.md) for prerequisites, default paths, and recovery.
+Keep the [older Windows v1.1.0 release](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0) separate from v1.2.0.
+
+## Verification and credit
 
 [![Offline checks](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml)
 
-Require all 70 preserved tests, isolated installation/recovery, and native skill discovery for each release platform.
-Inspect fresh-download proof files in [the release](https://github.com/jpet121/Codex-Token-Mods/releases/latest) and [the verification record](VERIFICATION.md).
-Keep local results, public CI, and older live-release evidence separate; claim no guaranteed token or billing savings.
-
+Read [the verification record](VERIFICATION.md) and [v1.2.0 release notes](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.2.0).
+Keep observed usage, estimates, and billed costs separate; claim no guaranteed token or billing savings.
 Credit Jan Petreczko for adapting the Claude toolkit to Codex.
 Credit [BenAI’s pack](https://benai.notion.site/Token-Saving-Mods-Pack-4111124570fe81728d6cc04294a399aa) for the original ideas.
 Retain the [source attribution and Model Router license](THIRD_PARTY_NOTICES.md).

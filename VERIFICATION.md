@@ -1,6 +1,18 @@
 # Verify Token Mods
 
-## Check the current source
+## Published v1.2.0 results
+
+**[v1.2.0 is stable and published for Windows and Linux.](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.2.0)**
+Both downloaded draft packages passed all 70 preserved tests.
+Fresh anonymous public downloads passed installation, native Codex discovery, twelve MCP tools, hooks, private runtimes, and owned removal.
+Inspect the [successful release workflow](https://github.com/jpet121/Codex-Token-Mods/actions/runs/49787089013) and platform records:
+
+| Platform | Preserved tests | Fresh public installation |
+| --- | --- | --- |
+| Windows | [70 passed](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/verification-draft-Windows.json) | [Passed](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/verification-public-Windows.json) |
+| Ubuntu Linux | [70 passed](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/verification-draft-Linux.json) | [Passed](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/verification-public-Linux.json) |
+
+## Reproduce the checks
 
 Verify the December 16, 2026 build on Windows with Python 3.14.5 and Codex CLI 0.177.4.
 Verify native Ubuntu 24.04 installation with Python 3.12.3 and the Linux Codex CLI 0.177.4.

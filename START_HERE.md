@@ -1,90 +1,92 @@
-# Install Token Mods on Windows or Linux
+# Install Codex Token Mods v1.2.0
 
-## Prepare
+Install the same nine helpers on Windows or Linux through [the stable v1.2.0 release](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.2.0).
+Use Python 3.10 or later with venv support and an installed, signed-in native Codex CLI.
+Find Codex setup instructions at [the official CLI guide](https://developers.openai.com/codex/cli/).
 
-Use Python 3.10 or later and a signed-in Codex CLI with plugin and hook support.
-Check `py -3 --version` and `codex --version` in PowerShell.
-Start `codex` and sign in if needed.
-Find installers at [Codex CLI](https://developers.openai.com/codex/cli/) and [Python for Windows](https://www.python.org/downloads/windows/).
+## Windows
 
-1. Check out `main` or extract the current source archive; open PowerShell beside `install.py`.
-2. Run `py -3 install.py`.
-   Allow dependency downloads into the private runtime and the optional `tokenmods` launcher addition to your user PATH.
-3. Review nine `token-mods@local-token-tools` hooks in **Settings → Hooks** or `/hooks`.
-   Review changed hook content again when requested.
-4. Start a fresh Codex chat in a project folder; ask **“Token Mods, status.”**
-   Prefix the request with `$token-tools` if Codex needs help selecting the skill.
+1. Download the [Windows installer ZIP](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/Codex-Token-Mods-1.2.0-Windows.zip) and [checksums](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/SHA256SUMS-release.txt).
+2. Compare `Get-FileHash .\Codex-Token-Mods-1.2.0-Windows.zip -Algorithm SHA256` with the matching checksum entry.
+3. Extract the ZIP and open its `Codex-Token-Mods-1.2.0` folder.
+4. Run `Install-Windows.cmd`; allow the private runtime dependencies and optional user PATH addition.
+5. Review changed hooks through Codex and start a fresh project chat.
 
-## Use across projects
+Use `py -3 --version` and `codex --version` to check prerequisites.
+Find Python at [Python for Windows](https://www.python.org/downloads/windows/) if needed.
 
-### Install on Linux
+## Linux
 
-Install a native Linux Codex CLI; a Windows installation does not supply the Linux runtime.
-Use Python 3.10 or later with venv support; install `python3-venv` on Ubuntu/Debian when needed.
-Download and extract the Linux archive from [the latest release](https://github.com/jpet121/Codex-Token-Mods/releases/latest).
-Run these commands inside the extracted folder:
+Install Codex within Linux; a Windows installation does not supply the Linux runtime or its sign-in.
+Use `python3-venv` on Ubuntu/Debian if Python lacks venv support.
+Download the [Linux installer tarball](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/Codex-Token-Mods-1.2.0-Linux.tar.gz) and [checksums](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/SHA256SUMS-release.txt).
+Run these commands in the download folder:
 
 ```bash
+sha256sum --check SHA256SUMS-release.txt --ignore-missing
+tar -xzf Codex-Token-Mods-1.2.0-Linux.tar.gz
+cd Codex-Token-Mods-1.2.0
 bash install-linux.sh
 export PATH="$HOME/.local/bin:$PATH"
 tokenmods --json --everywhere
 ```
 
-Sign in to Codex within Linux and review the registered hooks through that host.
-Start a fresh Codex session in your Linux project and ask “Token Mods, status.”
-
+Review changed hooks through your Linux Codex host, then start a fresh project chat.
 Keep Windows and Linux installations and Codex homes separate, including when using WSL.
 Install `python3-tk` separately if you want the optional graphical panel.
 
-### Use the installed controls
+## Use across projects
 
-Open a new terminal to receive the PATH change.
-Run commands in your project folder; select a chat by topic when several captured chats share that folder.
+Ask **“Token Mods, status.”** in a fresh Codex chat; select `$token-tools` if needed.
+Run terminal commands in your project folder; select a chat by topic when several captured chats share that folder.
 
 | Command | Result |
 | --- | --- |
 | `tokenmods` | Show chat status, enabled helpers, and available usage counts. |
 | `tokenmods handoff` | Save a continuation draft; review it before sharing. |
 | `tokenmods full` | Keep the next eligible read in full. |
-| `tokenmods pause` / `tokenmods resume` | Pause or restore chat module choices; add `--everywhere` for global changes. |
-| `tokenmods panel` | Open settings. |
+| `tokenmods pause` / `tokenmods resume` | Pause or restore chat choices; add `--everywhere` for global changes. |
+| `tokenmods panel` | Open the optional graphical settings panel. |
 
 Use ordinary local tools without a separate API key.
-Expect requested workers to consume your Codex account usage.
-Allow 90 seconds per worker and 12 calls per supplied session by default; count failed calls against that budget.
-Configure Firecrawl separately when using that optional fallback.
-Read PDF text layers; use separate visual inspection or text recognition for scans.
+Expect requested workers to consume your Codex account usage; automatic paid notes remain off unless enabled.
+Keep the default 90-second worker timeout and 12-call session budget unless explicitly changed.
+Configure Firecrawl separately for its optional fallback; use separate text recognition for scanned PDFs.
 
-## Upgrade and recover
+## Default locations
 
-Run `py -3 install.py` again from the new checkout.
-Leave plugin settings unchanged during installation and recovery; preserve an interrupted installation's journal.
-Keep the registered marketplace root, including a legacy installation at `%LOCALAPPDATA%\CodexTokenMods\marketplace`.
-Create each source version and private runtime directly beneath `marketplace/versions/<identity>`.
+| Item | Windows | Linux |
+| --- | --- | --- |
+| Marketplace | `%LOCALAPPDATA%\CodexTokenMods\marketplace` | `~/.local/share/codex-token-mods/marketplace` |
+| Launcher | `%LOCALAPPDATA%\CodexTokenMods\bin\tokenmods.cmd` | `~/.local/bin/tokenmods` |
+| Captured records | `%USERPROFILE%\.codex-token-mods` | `~/.codex-token-mods` |
+
+Keep captured prompts, replies, originals, and handoffs private.
+
+## Upgrade, recover, and remove
+
+Run the new platform installer again to upgrade; retain the registered marketplace root and previous versions.
+Leave Token Mods plugin settings unchanged during installation and recovery.
+Inspect `marketplace/installation-journal.json` after interruption; preserve conflicting files before retrying.
+
+| Action | Windows | Linux |
+| --- | --- | --- |
+| Install or upgrade | `Install-Windows.cmd` | `bash install-linux.sh` |
+| Recover | `Install-Windows.cmd --recover` | `bash install-linux.sh --recover` |
+| Remove owned registration/interface | `Install-Windows.cmd --uninstall` | `bash install-linux.sh --uninstall` |
+
 Preserve prior sources, runtimes, host caches, chat records, plugin choices, and unrelated Codex settings.
-Review changed hooks through Codex; start a fresh chat to load the selected build.
-
-Inspect `marketplace/installation-journal.json` after an interrupted activation.
-Run `py -3 install.py --recover` with the same destination to restore the prior owned selection.
-Expect recovery to stop if another writer changed the owned manifest or plugin entry.
-Preserve conflicting files and inspect the journal before retrying.
-Use `--destination <marketplace>` for an isolated install, `--no-path` to leave PATH alone.
-Use `--stdlib-only` to skip the private image/PDF dependencies; supply those packages separately when needed.
-Retain incomplete staging directories for diagnosis; retry into a fresh version directory.
+Expect recovery to stop when another writer changes the owned manifest or plugin entry.
+Use `--destination <marketplace>` for an isolated installation and `--no-path` to leave PATH alone.
+Use `--stdlib-only` to skip private image/PDF dependencies; supply those packages separately when needed.
+Retain incomplete staging folders for diagnosis; retry into a fresh version folder.
 
 ## Recover exact evidence
 
 Request Input Router `full` or `range` for a saved-original path.
-Check `integrity.status`: `verified` compares the whole file with its size and SHA-256 sidecar.
+Check `integrity.status`; `verified` compares the complete file against its size and SHA-256 sidecar.
 Treat `unrecorded` legacy files as readable without historical integrity proof.
 Preserve altered files after an integrity error; retrieve the original source again.
 Expect partial UTF-8 ranges to include exact base64 bytes alongside replacement-character text.
-Keep captured prompts, replies, connector content, and handoff files private; they can contain sensitive material.
 
-## Remove
-
-Run `py -3 install.py --uninstall` to unregister the plugin and remove its owned interface and PATH entry.
-Retain core source, runtimes, backups, and captured chats.
-Run `py -3 easy-start/install.py --uninstall` to remove only the easy interface.
-
-[Project overview](README.md) · [Verification and tested versions](VERIFICATION.md)
+[Project overview](README.md) · [Published verification](VERIFICATION.md#published-v120-results)
