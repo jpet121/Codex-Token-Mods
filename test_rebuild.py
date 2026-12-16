@@ -132,7 +132,7 @@ class Recovery(unittest.TestCase):
 
     def test_handoff_marks_missing_captured_original(self):
         self.draft()
-        missing = str(self.root/'state/results/missing.txt')
+        missing = str(self.root/'state/unused/../results/missing.txt')
         self.event('PostToolUse', tool_name='Read', tool_input=dict(file_path=missing),
                    tool_response='Full original JSON: '+missing)
         result = self.tool('handoff_read', session='captured')

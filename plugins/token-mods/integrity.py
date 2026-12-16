@@ -56,8 +56,8 @@ def read_source(path, offset, limit, folder):
 
 def references(values, folder):
     """Inspect captured private-original references without creating an export."""
-    pattern = re.compile(re.escape(str(Path(folder).resolve()).replace('\\', '/'))
-                         + r'/[^\s"\'<>]+', re.I if os.name == 'nt' else 0)
+    root = Path(folder).resolve()
+    pattern = re.compile(r'''[A-Za-z]:[\\/][^\r\n"'<>]+|/[^\r\n"'<>]+''')
     paths = set()
     pending = [values]
     while pending:
@@ -65,7 +65,14 @@ def references(values, folder):
         if isinstance(value, dict): pending.extend(value.values())
         elif isinstance(value, list): pending.extend(value)
         elif isinstance(value, str):
-            paths.update(m.rstrip(').,;') for m in pattern.findall(value.replace('\\', '/')))
+            for candidate in [value, *pattern.findall(value)]:
+                try:
+                    path = Path(candidate.rstrip(').,;'))
+                    if not path.is_absolute(): continue
+                    if path.drive.startswith('\\\\') and path.drive.casefold() != root.drive.casefold(): continue
+                    path = path.resolve()
+                    if path.parent == root: paths.add(str(path))
+                except (OSError, ValueError): pass
     checks, gaps = [], []
     for value in sorted(paths):
         try:
