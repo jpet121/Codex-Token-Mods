@@ -1,98 +1,238 @@
-"""Pure read classification, loss-aware connector trimming and interval coverage."""
+"""Classify reads, trim connector presentation metadata and track interval coverage without losing original evidence."""
+
 import json
 import re
 import shlex
-from routing import instruction_path, paging
+from operator import itemgetter, methodcaller, sub
+from routing import instruction_path, decode_json, INVALID_JSON
 
-READERS={'get-content','gc','cat','head','tail','sed','awk','gawk','nl','jq','yq','curl','wget','grep','rg','bat','more','less','tac','zcat','strings','pdftotext'}
-HELPERS={'sort','sort-object','select-object','select-string','where-object','uniq','cut','tr','column','fold','expand','wc'}
-DROP=re.compile(r'(?i)^(?:avatar(?:_url)?|thumbnail(?:_url)?|icon(?:_url)?|image_url|logo_url|html|.*_html|rich_text|.*_rich_text|__typename|etag|_links|_meta|color|.*_color|emoji|placeholder)$')
+READERS = {
+    "get-content",
+    "gc",
+    "cat",
+    "head",
+    "tail",
+    "sed",
+    "awk",
+    "gawk",
+    "nl",
+    "jq",
+    "yq",
+    "curl",
+    "wget",
+    "grep",
+    "rg",
+    "bat",
+    "more",
+    "less",
+    "tac",
+    "zcat",
+    "strings",
+    "pdftotext",
+}
+HELPERS = {
+    "sort",
+    "sort-object",
+    "select-object",
+    "select-string",
+    "where-object",
+    "uniq",
+    "cut",
+    "tr",
+    "column",
+    "fold",
+    "expand",
+    "wc",
+}
+DROP = re.compile(
+    r"(?i)^(?:avatar(?:_url)?|thumbnail(?:_url)?|icon(?:_url)?|image_url|logo_url|html|.*_html|rich_text|.*_rich_text|__typename|etag|_links|_meta|color|.*_color|emoji|placeholder)$"
+)
 
 
-def pipeline(command):
-    """Split unquoted pipes, reject execution structure rather than interpreting it."""
-    parts=[]; buf=''; quote=None
-    for c in command:
-        if quote:
-            buf+=c
-            if c==quote: quote=None
-        elif c in "\"'": quote=c; buf+=c
-        elif c=='|': parts.append(buf.strip()); buf=''
-        elif c in ';&`\n<>': return []
-        else: buf+=c
-    if quote or '$(' in command or '${' in command: return []
-    return parts+[buf.strip()]
+COMMAND = re.compile(
+    r"""(?![\s\S]*\$\()(?![\s\S]*\$\{)"""
+    r"""(?![\s\S]*\.(?:ipynb|png|jpe?g|gif|webp|docx|xlsx|pptx|pdf)\b)"""
+    r"""(?:'[^']*'|"[^"]*"|[^'";&`\n<>])*""",
+    re.I,
+)
+PARTS = re.compile(r"""(?:'[^']*'|"[^"]*"|[^'"|])*\|""")
+BAD_OPTIONS = re.compile(
+    r"(?i)--files\b|--files-with(?:out)?-matches|--count|(?:^|\s)-[lcL]\b|--pre\b|--exec\b"
+)
+
+
+def _read_groups(command):
+    if instruction_path(command):
+        return None
+    if COMMAND.fullmatch(command) is None:
+        return None
+    groups = []
+    reader_seen = False
+    allowed = READERS | HELPERS
+    strip_quotes = methodcaller("strip", "\"'")
+    for part in PARTS.findall(command + "|"):
+        segment = part[:-1]
+        try:
+            raw_tokens = shlex.split(segment, posix=False)
+        except ValueError:
+            return None
+        tokens = list(map(strip_quotes, raw_tokens))
+        name = next(iter(tokens), "").lower()
+        if name not in allowed:
+            return None
+        if BAD_OPTIONS.search(segment):
+            return None
+        arguments = tokens[1:]
+        reader_seen |= name in READERS
+        groups.append((name, arguments))
+    return groups if reader_seen else None
+
+
+SOURCE_READERS = {"get-content", "gc", "cat", "head", "tail", "nl", "bat"}
+
+SOURCE_OPTIONS = {
+    "-literalpath": "source",
+    "-path": "source",
+    "-totalcount": "limit",
+    "-head": "limit",
+    "-first": "limit",
+    "-n": "limit",
+    "-tail": "tail",
+}
+
+SELECT_OPTIONS = {"-skip": ("start", 1), "-first": ("limit", 0)}
+
+SED_RANGE = re.compile(r"(\d+)(?:,(\d+))?p")
+
+
+def _source_arguments(args):
+    values = {"source": [], "limit": [], "tail": []}
+    index = 0
+    argument_count = len(args)
+    ignored = {"-raw", "-encoding", "utf8", "utf-8"}
+    while index < argument_count:
+        argument = args[index]
+        option = argument.lower()
+        field = SOURCE_OPTIONS.get(option)
+        if field is not None and index + 1 < argument_count:
+            values[field].append(args[index + 1])
+            index += 2
+            continue
+        if option not in ignored and not argument.startswith("-"):
+            values["source"].append(argument)
+        index += 1
+    try:
+        limits = list(map(int, values["limit"]))
+    except ValueError:
+        return None
+    sources = values["source"]
+    source = sources[0] if len(sources) == 1 else None
+    limit = next(reversed(limits), None)
+    tail = bool(values["tail"])
+    return source, limit, tail
+
+
+def _read_limits(groups, source, start, limit, tail):
+    plan = dict(
+        source=source,
+        start=start,
+        limit=limit,
+        tail=tail,
+    )
+    try:
+        for name, args in groups[1:]:
+            if name != "select-object":
+                continue
+            lower = list(map(str.lower, args))
+            for key in SELECT_OPTIONS.keys() & set(lower):
+                field, adjustment = SELECT_OPTIONS[key]
+                token_index = lower.index(key) + 1
+                raw_value = args[token_index]
+                value = int(raw_value)
+                plan[field] = value + adjustment
+    except (ValueError, IndexError):
+        return None
+    # Whole-source eligibility uses the original reader, before pipeline selectors.
+    plan["whole"] = (
+        source is not None and limit is None and not tail and len(groups) == 1
+    )
+    return plan
 
 
 def read_plan(command):
-    if instruction_path(command) or re.search(r'(?i)\.(?:ipynb|png|jpe?g|gif|webp|docx|xlsx|pptx|pdf)\b',command): return None
-    parts=pipeline(command)
-    if not parts: return None
-    groups=[]
-    for part in parts:
-        try: tokens=[x.strip('"\'') for x in shlex.split(part,posix=False)]
-        except ValueError: return None
-        if not tokens: return None
-        name=tokens[0].lower()
-        if name not in READERS|HELPERS: return None
-        if re.search(r'(?i)--files\b|--files-with(?:out)?-matches|--count|(?:^|\s)-[lcL]\b|--pre\b|--exec\b',part): return None
-        groups.append((name,tokens[1:]))
-    if not any(name in READERS for name,_ in groups): return None
-    source=None; start=1; limit=None; tail=False
-    first,args=groups[0]
-    if first=='sed' and len(args)>=3 and args[0]=='-n':
-        match=re.fullmatch(r'(\d+)(?:,(\d+))?p',args[1])
-        if match:
-            source=args[-1]; start=int(match[1]); limit=int(match[2] or match[1])-start+1
-    if first in ('get-content','gc','cat','head','tail','nl','bat'):
-        positional=[]; i=0
-        while i<len(args):
-            arg=args[i]; lo=arg.lower()
-            if lo in ('-literalpath','-path') and i+1<len(args): positional.append(args[i+1]); i+=2; continue
-            if lo in ('-totalcount','-head','-first','-n') and i+1<len(args):
-                try: limit=int(args[i+1])
-                except ValueError: return None
-                i+=2; continue
-            if lo=='-tail' and i+1<len(args): tail=True; i+=2; continue
-            if lo not in ('-raw','-encoding','utf8','utf-8') and not arg.startswith('-'): positional.append(arg)
-            i+=1
-        if len(positional)==1: source=positional[0]
-        if first=='tail': tail=True
-    for name,args in groups[1:]:
-        if name=='select-object':
-            for key,attribute in (('-skip','start'),('-first','limit')):
-                lower=[s.lower() for s in args]
-                if key in lower:
-                    try: value=int(args[lower.index(key)+1])
-                    except (ValueError,IndexError): return None
-                    if attribute=='start': start=value+1
-                    else: limit=value
-    return dict(source=source,start=start,limit=limit,tail=tail,whole=source is not None and limit is None and not tail and len(groups)==1)
+    groups = _read_groups(command)
+    if not groups:
+        return None
+    source, start, limit, tail = None, 1, None, False
+    match groups[0]:
+        case ("sed", ["-n", specification, _, *_]):
+            bounds = SED_RANGE.fullmatch(specification)
+            if bounds is not None:
+                source = groups[0][1][-1]
+                start = int(bounds[1])
+                limit = int(bounds[2] or bounds[1]) - start + 1
+        case (name, args) if name in SOURCE_READERS:
+            parsed = _source_arguments(args)
+            if parsed is None:
+                return None
+            source, limit, tail = parsed
+            tail = tail or name == "tail"
+    return _read_limits(groups, source, start, limit, tail)
 
 
 def trim_json(value):
-    """Remove only presentation/duplicate metadata; never cap arbitrary long text."""
-    if isinstance(value,list): return [trim_json(v) for v in value]
-    if isinstance(value,dict):
-        out={}
-        for k,v in value.items():
-            if DROP.fullmatch(k): continue
-            if k=='text' and isinstance(v,str):
-                try: v=json.dumps(trim_json(json.loads(v)),ensure_ascii=False,indent=2)
-                except ValueError: pass
-            else: v=trim_json(v)
-            out[k]=v
-        return out
-    return value
+    if isinstance(value, list):
+        return list(map(trim_json, value))
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for key, child in value.items():
+        if DROP.fullmatch(key):
+            continue
+        if key != "text" or not isinstance(child, str):
+            out[key] = trim_json(child)
+            continue
+        decoded = decode_json(child, INVALID_JSON)
+        if decoded is INVALID_JSON:
+            out[key] = child
+            continue
+        out[key] = json.dumps(
+            trim_json(decoded),
+            ensure_ascii=False,
+            indent=2,
+        )
+    return out
 
 
-def remember(db,scope,source,start,count,total,notes=None):
-    row=db.execute('SELECT ranges,total,notes FROM coverage WHERE scope=? AND source=?',(scope,source)).fetchone()
-    ranges=json.loads(row[0]) if row else []; previous=sum(b-a for a,b in ranges)
-    total=total or (row[1] if row else 0)
-    ranges.append([max(1,start),max(1,start)+count]); merged=[]
-    for a,b in sorted(ranges):
-        if merged and a<=merged[-1][1]: merged[-1][1]=max(b,merged[-1][1])
-        else: merged.append([a,b])
-    db.execute('INSERT OR REPLACE INTO coverage VALUES(?,?,?,?,?)',(scope,source,json.dumps(merged),total,notes or (row[2] if row else None)))
-    return dict(previous_share=previous/total if total else None,lines_seen=sum(b-a for a,b in merged),total_lines=total,notes=notes or (row[2] if row else None))
+def remember(db, scope, source, start, count, total, notes=None):
+    row = db.execute(
+        "SELECT ranges,total,notes FROM coverage WHERE scope=? AND source=?",
+        (scope, source),
+    ).fetchone()
+    raw, stored_total, stored_notes = row or ("[]", 0, None)
+    ranges = json.loads(raw)
+    starts = map(itemgetter(0), ranges)
+    ends = map(itemgetter(1), ranges)
+    previous = sum(map(sub, ends, starts))
+    total = total or stored_total
+    notes = notes or stored_notes
+    ranges.append([max(1, start), max(1, start) + count])
+    merged = []
+    for low, high in sorted(ranges):
+        if merged and low <= merged[-1][1]:
+            merged[-1][1] = max(high, merged[-1][1])
+        else:
+            merged.append([low, high])
+    db.execute(
+        "INSERT OR REPLACE INTO coverage VALUES(?,?,?,?,?)",
+        (scope, source, json.dumps(merged), total, notes),
+    )
+    starts = map(itemgetter(0), merged)
+    ends = map(itemgetter(1), merged)
+    lines = sum(map(sub, ends, starts))
+    return dict(
+        previous_share=previous / total if total else None,
+        lines_seen=lines,
+        total_lines=total,
+        notes=notes,
+    )

@@ -1,51 +1,68 @@
-# Token Mods for Codex · Context management and token usage on Windows
+# Token Mods for Codex
 
-**Scenario.** A developer asks Codex for the delivery date buried in a 2,001-line report. Token Mods returns the line with the delivery date (`2026-12-03`) and saves the full tool result on disk.
+Keep useful context from large reads, recover exact sources, and carry work between Codex chats.
+Use nine helpers for read controls, handoffs, observed usage, bounded research, independent workers, and local image previews.
 
-**Value.** The developer can work with the short extract and reopen the original when someone asks for the exact wording. When the chat gets long, a saved handoff lets the next session pick up the work.
+![Recover a delivery decision from 2,001 lines and verify the saved original.](docs/images/social-preview.png)
 
-![Offline replay of a 2,001-line report. Token Mods returns the delivery date, and the saved original matches the input exactly.](docs/images/social-preview.png)
+## Install on Windows
 
-The offline example runs the plugin hook on a synthetic report and checks the saved copy character by character. Run it with Python from the source checkout. [Read the replay](examples/replay_read.py)
+Use Python 3.10 or later and a signed-in Codex CLI with plugin and hook support.
+Install the current source from `main`:
 
 ```powershell
-py -3 examples/replay_read.py
+git clone https://github.com/jpet121/Codex-Token-Mods.git
+cd Codex-Token-Mods
+py -3 install.py
 ```
 
-**[Download the Windows installer ZIP](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.1.0/Token-Mods-Windows-Team.zip)** · [Install and run your first chat](START_HERE.md) · [Release notes and checksum](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0)
+Review the hook changes in Codex, then start a fresh chat in your project folder.
+Ask **“Token Mods, status.”** or use `$token-tools` to select the control skill.
+Follow the [Windows guide](START_HERE.md) for prerequisites, upgrades, recovery, and removal.
+Keep the older [v1.1.0 release](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.1.0) separate from the current source.
 
-## Three requests to try in Codex
+## Try three requests
 
-| Ask Codex | What to look for |
+| Ask Codex | Check the result |
 | --- | --- |
-| “Read this report for the decisions and caveats.” | An extract for an eligible large read. Ask “Show the full result” when you need exact wording. |
-| “Give me a handoff for this chat.” | A saved continuation draft based on captured turns. Available tool and Git evidence helps the next session resume the work. |
-| “Show token usage for this chat.” | Observed input, cached-input, and output counts when Codex supplies them. Worker overhead is reported separately where available. These counts alone cannot establish a dollar saving. |
+| “Read this report for decisions and caveats.” | Inspect the extract; request full text or exact byte ranges when wording matters. |
+| “Give me a handoff for this chat.” | Review captured requests, replies, tool evidence, and workspace references before continuing. |
+| “Show token usage for this chat.” | Inspect observed input, cached-input, and output counts; keep estimates separate. |
 
-## The nine helpers
+Run `tokenmods`, `tokenmods handoff`, `tokenmods full`, or `tokenmods panel` in your project folder.
+Pause and restore chat choices with `tokenmods pause` and `tokenmods resume`; add `--everywhere` for global controls.
 
-| Helper | What it does |
+## Choose a helper
+
+| Helper | Purpose |
 | --- | --- |
-| **Mods** | Shows settings and changes them globally or for one chat. Resuming restores the prior choices. |
-| **Input Router** | Shortens eligible file and connector reads, keeps the original, and preserves available pagination fields. |
-| **Handoff** | Builds a continuation draft from captured turns. A semantic handoff uses an optional model call. |
-| **Savings Proof** | Reports observed usage and missing measurements. Compares workloads when task, input, model, effort, and acceptance checks match. |
-| **Cache Clock** | Shows request age and measured cache reads. Future cache expiry is unknown. Cache warming is off. |
-| **Effort Optimizer** | Suggests effort for a task. The desktop model and effort picker stays under the user's control. |
-| **Model Router** | Runs a requested independent worker with the configured or selected model. |
-| **Research Router** | Plans bounded research, checks sources, and returns a cited synthesis. |
-| **Efficient Browser Use** | Creates smaller local image previews and maps coordinates back to the original. |
+| **Mods** | Inspect global/chat settings and restore prior choices. |
+| **Input Router** | Shorten eligible file/connector reads; retain originals, integrity metadata, and available pagination. |
+| **Handoff** | Draft a continuation; request an optional semantic model call. |
+| **Savings Proof** | Report observed usage and gaps; compare matching task/input/model/effort/acceptance records. |
+| **Cache Clock** | Inspect request age and cache reads; keep expiry unknown and warming disabled. |
+| **Effort Optimizer** | Request advice; keep main-chat effort under the host picker. |
+| **Model Router** | Request an independent worker with a configured or explicit model. |
+| **Research Router** | Run bounded research, check sources, and inspect a cited synthesis. |
+| **Efficient Browser Use** | Create local previews and map coordinates to original images. |
 
-## Install and operate
+## Preserve sources and control costs
 
-Use Windows, Python 3.10 or later, and a signed-in Codex CLI that supports plugins and hooks. Extract the ZIP. In the folder that contains `install.py`, run `py -3 install.py`. Review the nine hooks, start a fresh Codex chat, and ask **“Token Mods, status.”** The [quick start](START_HERE.md) covers first use, pause, resume, and removal.
+Recover saved originals with full or bounded byte-range reads; verify their size and SHA-256 sidecars.
+Review incomplete extracts and handoffs before using exact wording or sharing sensitive content.
+Keep captured records private under `%USERPROFILE%\.codex-token-mods`.
+Leave automatic paid notes off unless explicitly enabled; expect requested workers to consume your Codex account usage.
+Retain normal approvals, sandbox protections, and manual model/effort choices.
+Follow the [usage evidence rules](plugins/token-mods/skills/SKILL.md#explain-usage) before interpreting savings.
 
-The first install downloads Python dependencies. Local tools need no separate API key. Captured prompts, replies, source originals, and usage records go under `%USERPROFILE%\.codex-token-mods`. Review a handoff before sharing it. Automatic paid notes are off by default. Requested research, semantic reading, and independent workers use your Codex account.
-
-## Verification and attribution
+## Verify and credit
 
 [![Offline checks](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml)
 
-The repository includes checks for source recovery, PDF reading, handoffs, usage reporting, and chat selection. The recorded live Windows verification used Codex CLI `0.171.0-alpha.13` and desktop package `26.1117.4957.0`. All 45 offline checks and the source-recovery example passed on both Windows and Linux. [View the public run](https://github.com/jpet121/Codex-Token-Mods/actions/runs/45658697476)
+The current build passes 70 local Windows tests and a source-preserving replay.
+Verify all seven original test files, isolated installation/recovery, and native skill discovery through [the verification record](VERIFICATION.md).
+Keep local results, public CI, and older live-release evidence separate; claim no guaranteed token or billing savings.
 
-Jan Petreczko adapted the Claude toolkit for Codex. The upstream credits and Model Router license are included. [Verification record](VERIFICATION.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+Credit Jan Petreczko for adapting the Claude toolkit to Codex.
+Credit [BenAI’s pack](https://benai.notion.site/Token-Saving-Mods-Pack-4111124570fe81728d6cc04294a399aa) for the original ideas.
+Retain the [source attribution and Model Router license](THIRD_PARTY_NOTICES.md).

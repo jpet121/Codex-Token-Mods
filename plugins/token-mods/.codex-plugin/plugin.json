@@ -1,6 +1,6 @@
 {
   "name": "token-mods",
-  "version": "1.1.0",
+  "version": "1.2.0-dev",
   "description": "Nine local context, usage, routing and handoff tools for ordinary Codex sessions.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
