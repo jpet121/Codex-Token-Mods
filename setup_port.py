@@ -1,7 +1,6 @@
 """Install, upgrade or unregister this plugin without replacing unrelated Codex config."""
 import argparse
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -28,9 +27,8 @@ def prepare(root=ROOT, interpreter=None, version='1.2.0'):
     hooks['PostToolUse'][0]['hooks'][0]['timeout']=45
     (plugin/'hooks').mkdir(exist_ok=True)
     (plugin/'hooks/hooks.json').write_text(json.dumps({'hooks':hooks},indent=2),encoding='utf-8')
-    manifest={'name':'token-mods','version':version,'description':'Nine local context, usage, routing and handoff tools for ordinary Codex sessions.',
-              'skills':'./skills/','mcpServers':'./.mcp.json','hooks':'./hooks/hooks.json',
-              'interface':{'displayName':'Token Mods','shortDescription':'Source-preserving context tools and observed usage'}}
+    manifest=json.loads((plugin/'.codex-plugin/plugin.json').read_text(encoding='utf-8'))
+    manifest['version']=version
     (plugin/'.codex-plugin/plugin.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
     mcp={'mcpServers':{'token_mods':{'command':str(interpreter),'args':[str(plugin/'server.py')],
         'env':{'PYTHONUTF8':'1'},'env_vars':['TOKEN_MODS_DIR','TOKEN_MODS_CODEX','TOKEN_MODS_WORKER','CODEX_FLOW_MODEL_QUICK','CODEX_FLOW_MODEL_STANDARD','CODEX_FLOW_MODEL_DEEP'],

@@ -1,4 +1,4 @@
-"""Read-only plugin discovery, workspace handoff evidence and accepted-run accounting."""
+"""Discover plugins, inspect workspace evidence and account for accepted runs without changing host state."""
 import json
 import os
 from pathlib import Path
@@ -51,17 +51,22 @@ def redact(text):
     return re.sub(r'(?i)\b([A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)\s*=\s*)(?!\$)(["\']?)[^\s"\']{8,}\2',r'\1[secret removed]',text)
 
 
-def compare(before,after):
-    records=[]
-    for file in (before,after):
-        p=Path(file); r=json.loads((p/'result.json' if p.is_dir() else p).read_text(encoding='utf-8'))
-        if not (r.get('accepted') or r.get('accepted_stream') or r.get('quality_pass')) or r.get('quality_pass') is False: raise ValueError('Both workloads must pass an explicit acceptance check.')
-        usage=counts(r.get('usage'))
-        if usage is None: raise ValueError('Complete provider usage is required.')
-        records.append((r,usage))
-    a,b=records
+def comparison_record(file):
+    p=Path(file); r=json.loads((p/'result.json' if p.is_dir() else p).read_text(encoding='utf-8'))
+    if not (r.get('accepted') or r.get('accepted_stream') or r.get('quality_pass')) or r.get('quality_pass') is False: raise ValueError('Both workloads must pass an explicit acceptance check.')
+    usage=counts(r.get('usage'))
+    if usage is None: raise ValueError('Complete provider usage is required.')
+    return r,usage
+
+
+def matching_records(a, b):
     for field in ('model','effort','task_hash','input_hash','acceptance_id'):
         if not a[0].get(field) or a[0][field]!=b[0].get(field): raise ValueError('Matched '+field+' is required to isolate a feature.')
+
+
+def compare(before,after):
+    a,b=map(comparison_record,(before,after))
+    matching_records(a,b)
     return dict(provider_delta={k:b[1][k]-a[1][k] for k in a[1]},
         uncached_input_delta=b[1]['input_tokens']-b[1]['cached_input_tokens']-a[1]['input_tokens']+a[1]['cached_input_tokens'],
         elapsed_delta=b[0].get('elapsed_seconds',0)-a[0].get('elapsed_seconds',0),

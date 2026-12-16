@@ -1,4 +1,4 @@
-"""Interactive owned-session client. Uses normal Codex approvals; no bypass flags."""
+"""Run an owned interactive session with normal Codex approvals; never bypass permissions."""
 import json
 from pathlib import Path
 import queue
@@ -60,29 +60,38 @@ class Client:
         except subprocess.TimeoutExpired: self.proc.kill(); self.proc.wait()
 
 
+def turn_effort(text, identity, manual_effort):
+    with database() as db: auto=get(db,'effort',identity)=='auto'; judge_model=get(db,'judge_model',identity)
+    selection=decision(text)
+    if auto and not manual_effort and judge_model:
+        from research import judge
+        judged=judge(text,identity,judge_model)
+        if judged.get('confidence') is not None and judged['confidence']>=0.6: selection=judged
+        else: selection={'effort':None}
+    return manual_effort or (selection['effort'] if auto else None)
+
+
+def conversation(c, identity, handoff):
+    model=None; manual_effort=None
+    initial=handoff.read_text(encoding='utf-8') if handoff else None
+    while True:
+        text=initial or input('\nYou: '); initial=None
+        if text==':quit': break
+        if text.startswith(':effort '): manual_effort=text.split(' ',1)[1]; manual_effort=None if manual_effort=='auto' else manual_effort; continue
+        if text.startswith(':model '): model=text.split(' ',1)[1]; continue
+        effort=turn_effort(text,identity,manual_effort)
+        c.turn(identity,text,effort,model)
+
+
 def main():
     import argparse
     p=argparse.ArgumentParser(description=__doc__); p.add_argument('--handoff',type=Path); p.add_argument('--cwd',default=str(Path.cwd())); a=p.parse_args()
-    c=Client(); model=None; manual_effort=None
+    c=Client()
     try:
         t=c.request('thread/start',{'cwd':str(Path(a.cwd).resolve())}); identity=t['thread']['id']
         print('Owned Codex session:',identity,'Model:',t.get('model'),'Approval policy:',t.get('approvalPolicy'))
         print('Commands: :effort LEVEL, :effort auto, :model MODEL, :quit. Settings apply only to this owned session.')
-        initial=a.handoff.read_text(encoding='utf-8') if a.handoff else None
-        while True:
-            text=initial or input('\nYou: '); initial=None
-            if text==':quit': break
-            if text.startswith(':effort '): manual_effort=text.split(' ',1)[1]; manual_effort=None if manual_effort=='auto' else manual_effort; continue
-            if text.startswith(':model '): model=text.split(' ',1)[1]; continue
-            with database() as db: auto=get(db,'effort',identity)=='auto'; judge_model=get(db,'judge_model',identity)
-            selection=decision(text)
-            if auto and not manual_effort and judge_model:
-                from research import judge
-                judged=judge(text,identity,judge_model)
-                if judged.get('confidence') is not None and judged['confidence']>=0.6: selection=judged
-                else: selection={'effort':None}
-            effort=manual_effort or (selection['effort'] if auto else None)
-            c.turn(identity,text,effort,model)
+        conversation(c,identity,a.handoff)
     except KeyboardInterrupt: print('\nInterrupted.')
     finally: c.close()
 

@@ -85,44 +85,50 @@ def counts(value):
     return {k: value[k] for k in keys}
 
 
-def report(db, session=None, day=None):
-    where, args = [], []
-    if session:
-        where.append('session=?'); args.append(session)
-    if day:
-        where.append("date(ts,'unixepoch','localtime')=?"); args.append(day)
-    suffix = ' WHERE ' + ' AND '.join(where) if where else ''
-    total = dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)
-    measured = missing = failed = 0
-    for status, raw in db.execute('SELECT status,counts FROM requests' + suffix, args):
-        value = counts(json.loads(raw))
-        failed += status != 'completed'
-        if value:
-            measured += 1
-            for k in total:
-                total[k] += value[k]
+def priced_usage(value, price):
+    if value is None: return None
+    if not isinstance(price,dict): return None
+    if not all(type(price.get(k)) in (int,float) and price[k]>=0 for k in ('input','cached','output')): return None
+    return ((value['input_tokens']-value['cached_input_tokens'])*price['input']+value['cached_input_tokens']*price['cached']+value['output_tokens']*price['output'])/1e6
+
+
+def request_totals(db, suffix, args, prices):
+    total=dict(input_tokens=0,cached_input_tokens=0,output_tokens=0)
+    measured=missing=failed=priced=unpriced=0; economic=0.0
+    for status,model,raw in db.execute('SELECT status,model,counts FROM requests'+suffix,args):
+        value=counts(json.loads(raw)); failed+=status!='completed'
+        if value is None: missing+=1
         else:
-            missing += 1
-    modules = {}
-    for module, action, raw in db.execute('SELECT module,action,detail FROM events' + suffix, args):
-        m = modules.setdefault(module, dict(actions=0, estimated_text_tokens_removed=0, worker_usage=[], failures=0))
-        m['actions'] += 1
-        d = json.loads(raw)
-        m['estimated_text_tokens_removed'] += max(0, d.get('before_estimate', 0) - d.get('after_estimate', 0))
-        if d.get('usage') is not None:
-            m['worker_usage'].append(d['usage'])
-        m['failures'] += action in ('failed', 'interrupted', 'timeout')
-    prices=get(db,'prices',session or '') or {}
-    economic=0.0; priced=0; unpriced=0
-    for model,raw in db.execute('SELECT model,counts FROM requests'+suffix,args):
-        usage=counts(json.loads(raw)); price=prices.get(model)
-        if usage and isinstance(price,dict) and all(type(price.get(k)) in (int,float) and price[k]>=0 for k in ('input','cached','output')):
-            economic+=((usage['input_tokens']-usage['cached_input_tokens'])*price['input']+usage['cached_input_tokens']*price['cached']+usage['output_tokens']*price['output'])/1e6; priced+=1
-        else: unpriced+=1
-    return dict(measured_attempts=measured, attempts_without_counts=missing, failed_attempts=failed,
-                measured_tokens=total if measured else None, modules=modules,
+            measured+=1
+            for key in total: total[key]+=value[key]
+        amount=priced_usage(value,prices.get(model))
+        if amount is None: unpriced+=1
+        else: economic+=amount; priced+=1
+    return dict(measured_attempts=measured,attempts_without_counts=missing,failed_attempts=failed,
+        measured_tokens=total if measured else None,
+        list_price_estimate=dict(usd=economic if priced else None,priced_attempts=priced,unpriced_attempts=unpriced,source='user-supplied per-million prices; not billed account cost'))
+
+
+def module_totals(db, suffix, args):
+    modules={}
+    for module,action,raw in db.execute('SELECT module,action,detail FROM events'+suffix,args):
+        row=modules.setdefault(module,dict(actions=0,estimated_text_tokens_removed=0,worker_usage=[],failures=0))
+        row['actions']+=1; detail=json.loads(raw)
+        row['estimated_text_tokens_removed']+=max(0,detail.get('before_estimate',0)-detail.get('after_estimate',0))
+        if detail.get('usage') is not None: row['worker_usage'].append(detail['usage'])
+        row['failures']+=action in ('failed','interrupted','timeout')
+    return modules
+
+
+def report(db, session=None, day=None):
+    where,args=[],[]
+    if session: where.append('session=?'); args.append(session)
+    if day: where.append("date(ts,'unixepoch','localtime')=?"); args.append(day)
+    suffix=' WHERE '+' AND '.join(where) if where else ''
+    totals=request_totals(db,suffix,args,get(db,'prices',session or '') or {})
+    modules=module_totals(db,suffix,args)
+    return dict(**totals, modules=modules,
                 causal_savings=None, billed_cost=None,
-                list_price_estimate=dict(usd=economic if priced else None,priced_attempts=priced,unpriced_attempts=unpriced,source='user-supplied per-million prices; not billed account cost'),
                 note='Provider request counts and character/4 estimates are separate. Worker usage may overlap session totals; do not add them twice. Causal savings require paired accepted runs.')
 
 

@@ -1,30 +1,27 @@
-"""Dependency-free local MCP stdio server (newline-delimited JSON-RPC)."""
+"""Serve local MCP tools over newline-delimited JSON-RPC without additional server dependencies."""
 import json
 import sys
 from pathlib import Path
 from tools_api import call
 
 DESCRIPTIONS={
- 'handoff_read':'Inspect a captured session handoff with tools, Git status and references; no export or model call. Use handoff for semantic draft or export.',
- 'image_preview':'View a smaller local image in chat with original-coordinate mapping. Original is preserved; only an internal preview cache is written.',
- 'mods_status':'Read Token Mods settings, sessions, events, installed-plugin inventory or help (the bundled skill text). For changes use mods.',
- 'mods':'Control all nine Token Mods: list, on, off, hide, show, full, set, reset, sessions, events. Settings persist across projects.',
- 'savings_proof':'Report provider input/cached/output usage, missing values and per-module estimated reductions and worker overhead. No causal or dollar claims.',
- 'handoff':'Save a restartable chat draft. Explicit semantic action starts a paid independent worker; draft survives failure.',
- 'effort_optimizer':'Suggest effort from task risk. Main-thread advice only. Manual settings win.',
- 'model_router':'Plan or run an independent read-only worker. Run consumes account usage; explicit model and effort win. Never changes main-thread model.',
- 'input_router':'Brief a local text/JSON/PDF source or retrieve full/range bytes. Worker action is explicit paid semantic reading. Exact source remains available.',
- 'research_router':'Run bounded research with planning, quick/deep parallel workers, actual fetched sources, relevance checks, citations, date windows and saved reports. Consumes account usage.',
- 'efficient_browser_use':'Create a smaller local image preview and coordinate map, preserving the original. No image-token savings claim.',
- 'cache_clock':'Observe age since a model attempt and measured cache reads. Provider expiry unknown; keepwarm disabled.'}
-PROPS={
- 'action':{'type':'string'},'session':{'type':'string'},'module':{'type':'string'},
- 'name':{'type':'string'},'value':{},'question':{'type':'string'},'model':{'type':'string'},
- 'effort':{'type':'string'},'path':{'type':'string'},'target':{'type':'string'},'cwd':{'type':'string'},
- 'offset':{'type':'integer'},'limit':{'type':'integer'},'page':{'type':'integer'},'pages':{'type':'integer'},
- 'timeout':{'type':'integer'},'day':{'type':'string'},'scale':{'type':'number'},'minimum':{'type':'integer'},'full':{'type':'boolean'}}
-PROPS.update(part={'type':'string','enum':['file','connector']},mode={'type':'string','enum':['auto','quick','deep']},parts={'type':'array','items':{'type':'string'},'minItems':2,'maxItems':4},since={'type':'string'},before={'type':'string'},after={'type':'string'})
-PROPS['plugin']={'type':'string'}
+ 'handoff_read':'Inspect captured turns, tools, Git state and evidence gaps; no export or model call.',
+ 'image_preview':'Return a private-cache preview with original-coordinate mapping; preserve original media.',
+ 'mods_status':'Inspect settings, sessions, events, plugins or help; use mods to change settings.',
+ 'mods':'Control all nine helpers globally or per chat; retain choices across projects.',
+ 'savings_proof':'Report observed counts, missing values, text estimates and overlapping worker overhead; causal/billed savings stay unknown.',
+ 'handoff':'Save a continuation draft with source evidence; explicit semantic mode uses a paid worker and preserves fallback.',
+ 'effort_optimizer':'Advise main-chat effort without changing it; explicit worker settings win.',
+ 'model_router':'Plan or explicitly run a paid read-only worker; preserve manual model/effort and leave the main model unchanged.',
+ 'input_router':'Extract text/JSON/PDF or recover exact byte ranges; preserve originals. Explicit semantic workers consume account usage.',
+ 'research_router':'Run paid bounded quick/deep research with fetched sources, date windows, citations, gaps and saved reports.',
+ 'efficient_browser_use':'Create a distinct local preview and coordinate map; preserve the original and leave image-token savings unknown.',
+ 'cache_clock':'Report observed request age/cache reads; leave provider expiry unknown and warming disabled.'}
+PROPS={name:{'type':kind} for kind,names in {
+ 'string':'action session module name question model effort path target cwd day since before after plugin',
+ 'integer':'offset limit page pages timeout minimum', 'number':'scale', 'boolean':'full'}.items() for name in names.split()}
+PROPS.update(value={},part={'type':'string','enum':['file','connector']},mode={'type':'string','enum':['auto','quick','deep']},
+             parts={'type':'array','items':{'type':'string'},'minItems':2,'maxItems':4})
 FIELDS={
  'handoff_read':('session',),'image_preview':('path','session','scale','minimum','full'),
  'mods_status':('action','session'), 'mods':('action','session','module','name','value','part','plugin'),
@@ -45,6 +42,18 @@ def schema(n):
     return {'type':'object','properties':fields,'additionalProperties':False}
 
 
+def tool_result(p):
+    try:
+        result=call(p['name'],p.get('arguments') or {})
+        content=[{'type':'text','text':json.dumps(result,ensure_ascii=False,indent=2)}]
+        if p['name']=='image_preview':
+            import base64
+            content.append({'type':'image','mimeType':'image/png','data':base64.b64encode(Path(result['path']).read_bytes()).decode()})
+        return {'content':content, 'isError':False}
+    except Exception as error:
+        return {'content':[{'type':'text','text':str(error)}],'isError':True}
+
+
 def dispatch(request):
     method=request['method']; p=request.get('params') or {}
     if method=='initialize':
@@ -53,16 +62,7 @@ def dispatch(request):
     if method=='tools/list':
         return {'tools':[dict(name=n,description=d,inputSchema=schema(n),
             annotations={'readOnlyHint':n in ('handoff_read','image_preview','mods_status','input_router','model_router','research_router','savings_proof','effort_optimizer','cache_clock'),'destructiveHint':False,'openWorldHint':n=='research_router'}) for n,d in DESCRIPTIONS.items()]}
-    if method=='tools/call':
-        try:
-            result=call(p['name'],p.get('arguments') or {})
-            content=[{'type':'text','text':json.dumps(result,ensure_ascii=False,indent=2)}]
-            if p['name']=='image_preview':
-                import base64
-                content.append({'type':'image','mimeType':'image/png','data':base64.b64encode(Path(result['path']).read_bytes()).decode()})
-            return {'content':content, 'isError':False}
-        except Exception as error:
-            return {'content':[{'type':'text','text':str(error)}],'isError':True}
+    if method=='tools/call': return tool_result(p)
     raise ValueError('Method not found: '+method)
 
 

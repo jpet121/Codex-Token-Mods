@@ -37,6 +37,8 @@ Read PDF text layers; use separate visual inspection or text recognition for sca
 ## Upgrade and recover
 
 Run `py -3 install.py` again from the new checkout.
+Leave Token Mods plugin settings unchanged until installation finishes.
+Allow the same condition during recovery; preserve the journal if installation stops.
 Keep the registered marketplace root, including a legacy installation at `%LOCALAPPDATA%\CodexTokenMods\marketplace`.
 Create each source version and private runtime directly beneath `marketplace/versions/<identity>`.
 Retain earlier sources, runtime paths, host cache versions, and chat records.

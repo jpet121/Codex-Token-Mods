@@ -3,8 +3,8 @@
 ## Check this unreleased rebuild
 
 Run the original 45 offline tests and replay below, then `py -3 test_rebuild.py`.
-Exercise twelve additional checks for startup, integrity, exact ranges, legacy recovery, handoff gaps, global full, PDFs, and failed writes.
-Run `py -3 test_installation.py` with Codex CLI available for nine isolated registration/recovery checks.
+Exercise fourteen additional checks for startup, integrity, exact ranges, handoff gaps, global full, PDFs, failed writes, and free research status.
+Run `py -3 test_installation.py` with Codex CLI available for ten isolated registration/recovery checks.
 Expect those registration checks to create private temporary Codex homes without starting model turns.
 
 Keep existing released-build evidence separate from current rebuild evidence.

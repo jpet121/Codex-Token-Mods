@@ -1,4 +1,4 @@
-"""Explicit paid, bounded read-only source/research worker. No API key required."""
+"""Run explicit paid, bounded read-only source or research workers through the installed account; require no API key."""
 import argparse
 import json
 import sys

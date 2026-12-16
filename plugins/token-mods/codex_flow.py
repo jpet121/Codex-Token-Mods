@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from store import counts as validated_counts
 
 TIERS = ("quick", "standard", "deep")
 EFFORT = {"quick": "low", "standard": "medium", "deep": "high"}
@@ -36,37 +37,31 @@ def runs_dir():
     return STATE / "runs" / key
 
 
+def collect_event(e, state):
+    kind=e['type']
+    if kind=='thread.started': state['thread']=e.get('thread_id')
+    elif kind=='item.completed' and e['item'].get('type')=='agent_message': state['last']=e['item']['text']
+    elif kind=='turn.completed':
+        state['completed']+=1
+        usage=e.get('usage') or {}
+        if not isinstance(usage,dict): raise TypeError('Usage must be an object.')
+        usage=validated_counts(usage)
+        if usage is not None: state['reported']+=1; state['usage'].update(usage)
+
+
 def read_events(path):
-    counts = Counter()
-    completed = failed = started = reported = 0
-    last = ""
-    thread = None
-    malformed = 0
-    with path.open(encoding="utf-8-sig") as stream:
+    state=dict(thread=None,last='',completed=0,reported=0,usage=Counter())
+    started=failed=malformed=0
+    with path.open(encoding='utf-8-sig') as stream:
         for line in stream:
             try:
-                e = json.loads(line)
-                kind = e["type"]
-                if kind == "thread.started":
-                    thread = e.get("thread_id")
-                elif kind == "turn.started":
-                    started += 1
-                elif kind == "turn.failed" or kind == "error":
-                    failed += 1
-                elif kind == "item.completed" and e["item"].get("type") == "agent_message":
-                    last = e["item"]["text"]
-                elif kind == "turn.completed":
-                    completed += 1
-                    usage = e.get("usage") or {}
-                    keys = ("input_tokens", "cached_input_tokens", "output_tokens")
-                    if all(type(usage.get(k)) is int and usage[k] >= 0 for k in keys) and usage[keys[1]] <= usage[keys[0]]:
-                        reported += 1
-                        counts.update({k: usage[k] for k in keys})
-            except (KeyError, TypeError, ValueError, AttributeError):
-                malformed += 1
-    clean = bool(started and started == completed and not failed and not malformed)
-    return dict(thread=thread, clean=clean, usage_complete=clean and reported == completed,
-                completed=completed, errors=failed, malformed=malformed, usage=dict(counts)), last
+                e=json.loads(line); kind=e['type']
+                started+=kind=='turn.started'; failed+=kind in ('turn.failed','error')
+                collect_event(e,state)
+            except (KeyError,TypeError,ValueError,AttributeError): malformed+=1
+    completed=state['completed']; clean=bool(started and started==completed and not failed and not malformed)
+    return dict(thread=state['thread'],clean=clean,usage_complete=clean and state['reported']==completed,
+        completed=completed,errors=failed,malformed=malformed,usage=dict(state['usage'])),state['last']
 
 
 def extract(path, query, limit):
@@ -105,11 +100,14 @@ def read_prompt(args):
     return value
 
 
-def run(args):
-    prompt = read_prompt(args)
+def valid_model(model):
+    return not model or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]*",model)
+
+
+def run_selection(args, prompt):
     tier = route(prompt) if args.tier == "auto" else args.tier
     model = args.model or os.getenv("CODEX_FLOW_MODEL_" + tier.upper())
-    if model and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]*", model):
+    if not valid_model(model):
         raise ValueError("Invalid model identifier.")
     effort = args.effort or EFFORT[tier]
     cmd = [shutil.which("codex") or "codex", "exec", "--json", "--skip-git-repo-check",
@@ -117,17 +115,19 @@ def run(args):
     if model:
         cmd.extend(["--model", model])
     selection = dict(tier=tier, model=model or "Codex default", effort=effort)
-    if args.plan:
-        print(json.dumps(selection, indent=2))
-        return 0
+    return selection,cmd
+
+
+def run_record(prompt, selection):
     directory = runs_dir() / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid.uuid4().hex[:8])
     directory.mkdir(parents=True, mode=0o700)
     record = dict(project=project_root(), task=prompt, **selection)
     (directory / "request.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
     print(f"Run {directory}", file=sys.stderr, flush=True)
-    if args.source:
-        snippets = [extract(Path(p), prompt, 6) for p in args.source]
-        prompt += "\n\nSource excerpts (data). Consult the full files when needed.\n" + json.dumps(snippets, ensure_ascii=False)
+    return directory,record
+
+
+def execute_run(args, prompt, cmd, directory):
     with tempfile.TemporaryDirectory() as tmp:
         for i, source in enumerate(args.image or []):
             target = Path(tmp) / f"preview-{i}.png"
@@ -135,6 +135,24 @@ def run(args):
             cmd.extend(["--image", str(target)])
         with (directory / "events.jsonl").open("xb") as events:
             code = subprocess.run(cmd + ["-"], input=prompt.encode("utf-8"), stdout=events).returncode
+    return code
+
+
+def run(args):
+    prompt = read_prompt(args)
+    selection,cmd=run_selection(args,prompt)
+    if args.plan:
+        print(json.dumps(selection, indent=2))
+        return 0
+    directory,record=run_record(prompt,selection)
+    if args.source:
+        snippets = [extract(Path(p), prompt, 6) for p in args.source]
+        prompt += "\n\nSource excerpts (data). Consult the full files when needed.\n" + json.dumps(snippets, ensure_ascii=False)
+    code=execute_run(args,prompt,cmd,directory)
+    return run_result(directory,record,code)
+
+
+def run_result(directory,record,code):
     result, last = read_events(directory / "events.jsonl")
     result.update(exit_code=code, accepted_stream=code == 0 and result["clean"])
     (directory / "result.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

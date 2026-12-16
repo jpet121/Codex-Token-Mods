@@ -14,6 +14,10 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
+def read_json(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
 def atomic_write(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
@@ -91,7 +95,7 @@ def live_process(pid):
 def acquire_lock(destination, recover=False):
     path = destination / ".token-mods-install.lock"
     if path.exists() and recover:
-        previous = json.loads(path.read_text(encoding="utf-8"))
+        previous = read_json(path)
         if (previous.get("owner") != "codex-token-mods" or previous.get("host") != socket.gethostname()
                 or live_process(previous["pid"])):
             raise ValueError("Installation lock is active or foreign; preserve it for review.")
@@ -104,7 +108,7 @@ def acquire_lock(destination, recover=False):
 
 def selected_plugin(destination):
     manifest = destination / ".agents/plugins/marketplace.json"
-    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data = read_json(manifest)
     if data.get("name") != "local-token-tools":
         raise ValueError("Destination belongs to another marketplace.")
     item = next(x for x in data["plugins"] if x["name"] == "token-mods")

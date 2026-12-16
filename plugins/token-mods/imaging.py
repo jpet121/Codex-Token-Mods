@@ -1,4 +1,4 @@
-"""Explicit local preview. Never rewrites host media or claims image-token counts."""
+"""Create explicit local previews; preserve host media and leave image-token counts unknown."""
 from store import database, log
 
 

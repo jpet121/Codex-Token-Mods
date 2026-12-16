@@ -6,6 +6,15 @@ from pathlib import Path
 import re
 
 
+def identity_shape(value):
+    return (value.get('kind')=='token-mods-original' and type(value.get('schema')) is int
+            and value['schema']==1 and type(value.get('size')) is int and value['size']>=0)
+
+
+def digest_shape(value):
+    return isinstance(value,str) and len(value)==64 and set(value)<=set('0123456789abcdef')
+
+
 def metadata(path, folder):
     if path.parent != Path(folder).resolve():
         return None, "not_recorded"
@@ -16,12 +25,7 @@ def metadata(path, folder):
         if sidecar.stat().st_size > 4096:
             raise ValueError("metadata exceeds its format limit")
         value = json.loads(sidecar.read_text(encoding="utf-8"))
-        valid = (value.get("kind") == "token-mods-original"
-                 and type(value.get("schema")) is int and value["schema"] == 1
-                 and type(value.get("size")) is int and value["size"] >= 0
-                 and isinstance(value.get("sha256"), str)
-                 and len(value["sha256"]) == 64
-                 and set(value["sha256"]) <= set("0123456789abcdef"))
+        valid = identity_shape(value) and digest_shape(value.get('sha256'))
         if not valid:
             raise ValueError("invalid recorded identity")
         return value, "verified"
@@ -54,33 +58,38 @@ def read_source(path, offset, limit, folder):
     return raw, identity, after.st_size
 
 
-def references(values, folder):
-    """Inspect captured private-original references without creating an export."""
-    root = Path(folder).resolve()
-    pattern = re.compile(r'''[A-Za-z]:[\\/][^\r\n"'<>]+|/[^\r\n"'<>]+''')
-    paths = set()
-    pending = [values]
+def captured_paths(values):
+    pattern=re.compile(r'''[A-Za-z]:[\\/][^\r\n"'<>]+|/[^\r\n"'<>]+''')
+    candidates=set(); pending=[values]
     while pending:
-        value = pending.pop()
-        if isinstance(value, dict): pending.extend(value.values())
-        elif isinstance(value, list): pending.extend(value)
-        elif isinstance(value, str):
-            candidates = [value]
-            for part in re.split(r'(?:Full original JSON|Original source):\s*', value, flags=re.I):
-                candidates.extend(pattern.findall(part))
-            for candidate in candidates:
-                try:
-                    path = Path(candidate.strip().rstrip(').,;'))
-                    if not path.is_absolute(): continue
-                    if path.drive.startswith('\\\\') and path.drive.casefold() != root.drive.casefold(): continue
-                    path = path.resolve()
-                    if path.parent == root: paths.add(str(path))
-                except (OSError, ValueError): pass
-    checks, gaps = [], []
-    for value in sorted(paths):
+        value=pending.pop()
+        if isinstance(value,dict): pending.extend(value.values())
+        elif isinstance(value,list): pending.extend(value)
+        elif isinstance(value,str):
+            candidates.add(value)
+            for part in re.split(r'(?:Full original JSON|Original source):\s*',value,flags=re.I):
+                candidates.update(pattern.findall(part))
+    return candidates
+
+
+def private_path(candidate, root):
+    try:
+        path=Path(candidate.strip().rstrip(').,;'))
+        if not path.is_absolute(): return None
+        if path.drive.startswith('\\\\') and path.drive.casefold()!=root.drive.casefold(): return None
+        path=path.resolve()
+        return path if path.parent==root else None
+    except (OSError,ValueError): return None
+
+
+def references(values, folder):
+    root=Path(folder).resolve()
+    paths={path for candidate in captured_paths(values) if (path:=private_path(candidate,root)) is not None}
+    checks,gaps=[],[]
+    for path in sorted(paths):
         try:
-            _, identity, _ = read_source(value, 0, 0, folder)
-            checks.append(dict(source=value, integrity=identity))
-        except (ValueError, OSError) as error:
-            gaps.append(dict(source=value, error=str(error), recovery='Retrieve the original source again; captured evidence is incomplete.'))
-    return checks, gaps
+            _,identity,_=read_source(path,0,0,folder)
+            checks.append(dict(source=str(path),integrity=identity))
+        except (ValueError,OSError) as error:
+            gaps.append(dict(source=str(path),error=str(error),recovery='Retrieve the original source again; captured evidence is incomplete.'))
+    return checks,gaps

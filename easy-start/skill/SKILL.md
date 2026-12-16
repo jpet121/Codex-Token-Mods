@@ -1,34 +1,54 @@
 ---
 name: token-tools
-description: "Use installed Token Mods in plain language for status, handoffs, full results, large sources, screenshots and requested independent research/reviews. Handle session lookup and tool arguments internally. Load this skill through token_mods input_router action full when shell access is unavailable."
+description: Handle Token Mods status, source recovery, handoffs, screenshots, controls, and requested workers in ordinary language.
 ---
 
-Make the nine Token Mods feel like normal Codex capabilities. The user supplies a task; choose the existing token_mods MCP tools and handle their arguments. Return the useful result in plain language. Keep IDs, JSON, interpreter paths and setup instructions out of routine replies.
+Use existing `token_mods` MCP tools; handle arguments internally and return useful results in plain language.
+Keep session IDs, JSON and interpreter paths out of routine replies.
+Load this skill with `input_router full` when shell access is unavailable.
 
-## Find this chat internally
+## Select the chat
 
-Use the current chat ID when the environment supplies it. Otherwise call mods_status action sessions, match the current working folder, and inspect handoff_read for candidate chats until the latest captured user request matches this conversation. A worker's prompt is not the user's chat. Folder alone is insufficient when several chats share it. If the match remains ambiguous, offer short topic descriptions for the person to choose, never require a UUID.
+Use an environment-supplied current chat ID when available.
+Otherwise inspect `mods_status sessions`, match the project, then inspect `handoff_read` for the latest user request.
+Exclude worker conversations; require more than a shared folder when several chats qualify.
+Offer recognizable topics when ambiguity remains; never require the person to supply a UUID.
+Pass the resolved session to reports, handoffs, worker budgets and local controls.
+Apply global changes only for requests such as everywhere, across projects, or from now on.
+Use the per-user installation across projects and preserve normal hook trust.
 
-Pass the resolved session to session reports, handoffs, worker budgets and local changes. A user request about this chat is session-scoped. Apply global settings when the user says everywhere, across projects or from now on. SessionStart hooks already enable ordinary use; installation is per Windows user.
+## Fulfill the request
 
-## Choose the task, not a module tutorial
+- Show status through `mods_status list`; resolve a session only for chat-specific questions.
+  Report enabled/paused behavior and actual failures briefly; add usage/cache reports when requested.
+- Inspect a handoff through `handoff_read`; write continuation text from captured facts.
+  Use `handoff draft` for a saved file; request a semantic worker only when asked.
+  Show the saved draft or copyable text and disclose capture/source gaps.
+- Keep the next eligible read full through `mods full`, module `input-router`, with this session.
+  Recover earlier shortened output through bounded `input_router range` reads until the requested evidence is covered.
+- Stop or resume reductions through `mods off/on`, module `input-router`, without changing other module preferences.
+- Read large reports through `input_router brief` with the task; label selected extracts and expand exact evidence when needed.
+  Use `worker` only for requested independent or semantic reading.
+- Research through `research_router run` in quick mode or `deep`; pass the question and session.
+  Honor named model/effort choices, inspect sources, and report material gaps.
+- Request an independent opinion through `model_router run` with sufficient source/task context.
+  Supply necessary context explicitly; workers do not inherit the full conversation.
+- Show screenshots through native `image_preview`, preserving coordinates; pass `full: true` for original resolution.
+- Keep desktop effort/model choices with the host picker.
+  Use effort advice; apply configured auto effort only to explicit workers or companion-owned sessions.
 
-| User intent | Existing capability |
-|---|---|
-| “Token Mods status” / “Are the token tools working?” | mods_status list; use the current session when known. Resolve a session only for a chat-specific question. Add savings_proof/cache_clock when requested. Present enabled/paused behavior and any real failure in a few lines. |
-| “Give me a handoff” / “Help me continue in a fresh chat” | handoff_read for this chat, then write a concise continuation from the captured facts. For a saved draft use handoff action draft. Use a semantic worker only when requested. Show the saved file or copyable handoff, not an ID. |
-| “Show the full result” / “Don't shorten this read” | mods action full, module input-router, this session. Recover an already-shortened result from its saved original using input_router range; expand bounded ranges until the requested evidence is covered. |
-| “Stop shortening reads” / “Resume shortening reads” | mods action off/on, module input-router, this session. Keep other module preferences. |
-| “Read this large report for the decisions” | input_router brief with path and task; expand exact ranges for quotes, edits and missing evidence. It returns selected extracts. An explicitly requested independent/semantic read uses action worker. |
-| “Research X” / “Research X deeply” | research_router run with mode quick, or action deep. Supply the question and this session. Let configured models apply; honor a model/effort the user names. Report sources and material gaps. |
-| “Get an independent second opinion on this” | model_router run with sufficient task/source context and this session. Independent workers do not inherit the full chat. |
-| “Show this screenshot” / “Show original resolution” | image_preview with path and optional full true; use its native image and coordinate mapping. |
-| “Use less/more effort” | Honor the desktop's user-owned effort choice. effort_optimizer plan is advice; configured auto applies to explicit workers or companion-owned sessions. |
+Preserve full sources and name incomplete coverage.
+Keep supported capture/usage/compaction/read hooks distinct from universal model, research, or image interception.
+Leave provider cache expiry unknown and background warming disabled.
+Start account-consuming workers only for requested research, independent review, semantic reading, or other explicit worker actions.
+Keep ordinary status, extractive reads and handoff inspection free of additional worker calls.
+Leave automatic paid notes disabled unless explicitly enabled.
+Retain original evidence on helper failure and use normal Codex permissions.
 
-Usage/capture/compaction logging and supported large-read extraction already run through trusted hooks. Effort advice is automatic in suggest mode. Model switching, research and image replacement are not universal background interception. Cache expiry is unknown and warming remains disabled.
+## Use the terminal fallback
 
-Workers consume real account usage. Start them for requested research, independent review or semantic reading; keep ordinary status, handoff inspection and extraction free of extra worker calls. Automatic paid notes stay off unless explicitly enabled. Preserve full sources and name incomplete coverage. Read-only failures retain the original evidence. Use normal Codex permissions.
-
-## Terminal fallback
-
-The installed `tokenmods` launcher offers status, handoff, full, pause/resume and panel without Python paths or JSON. It selects the chat from its current project and shows topic choices when several match. `pause` saves this chat's enabled-module choices; `resume` restores them. `--everywhere` explicitly changes global scope. Use it when a terminal is available, with the MCP routes above when nested CLI shell execution is unavailable. Existing desktop-owned model/effort control stays with the host picker.
+Use installed `tokenmods` for status, handoff, full, pause/resume and panel when a terminal is available.
+Let it select the current project's chat or offer topic choices.
+Use `pause` to save chat choices and `resume` to restore them, respecting deliberate changes made while paused.
+Add `--everywhere` only for explicit global changes.
+Use MCP when nested CLI execution is unavailable; keep desktop-owned model/effort changes with the host.

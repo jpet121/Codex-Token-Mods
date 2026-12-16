@@ -1,9 +1,10 @@
-"""Local evidence reader and Codex CLI usage reporter. Python 3.9+."""
+"""Read local evidence and report Codex CLI usage with Python 3.9+."""
 import argparse
 import json
 import os
 import sys
 from pathlib import Path
+from store import counts as validated_counts
 
 
 def excerpt(args):
@@ -20,34 +21,31 @@ def excerpt(args):
     print(data.decode("utf-8", errors="replace"))
 
 
+def event_stream(path):
+    with path.open('rb') as raw: prefix=raw.read(2)
+    encoding='utf-16' if prefix in (b'\xff\xfe',b'\xfe\xff') else 'utf-8-sig'
+    return path.open(encoding=encoding)
+
+
+def parsed_events(stream):
+    for number,line in enumerate(stream,1):
+        if not line.strip(): continue
+        event=json.loads(line)
+        if not isinstance(event,dict): raise ValueError(f'Invalid event at line {number}')
+        yield number,event
+
+
 def usage(args):
-    totals = dict(input_tokens=0, cached_input_tokens=0, output_tokens=0)
-    completed = failed = started = 0
-    with args.file.open("rb") as raw:
-        prefix = raw.read(2)
-    encoding = "utf-16" if prefix in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
-    with args.file.open(encoding=encoding) as stream:
-        for number, line in enumerate(stream, 1):
-            if not line.strip():
-                continue
-            event = json.loads(line)
-            if not isinstance(event, dict):
-                raise ValueError(f"Invalid event at line {number}")
-            kind = event.get("type")
-            if kind == "turn.started":
-                started += 1
-            if kind == "turn.failed":
-                failed += 1
-            if kind != "turn.completed":
-                continue
-            counts = event.get("usage")
-            if not isinstance(counts, dict) or any(
-                type(counts.get(key)) is not int or counts[key] < 0 for key in totals
-            ) or counts["cached_input_tokens"] > counts["input_tokens"]:
-                raise ValueError(f"Invalid usage record at line {number}")
-            for key in totals:
-                totals[key] += counts[key]
-            completed += 1
+    totals=dict(input_tokens=0,cached_input_tokens=0,output_tokens=0)
+    completed=failed=started=0
+    with event_stream(args.file) as stream:
+        for number,event in parsed_events(stream):
+            kind=event.get('type'); started+=kind=='turn.started'; failed+=kind=='turn.failed'
+            if kind!='turn.completed': continue
+            counts=validated_counts(event.get('usage'))
+            if counts is None: raise ValueError(f'Invalid usage record at line {number}')
+            for key in totals: totals[key]+=counts[key]
+            completed+=1
     print(json.dumps(dict(completed_turns=completed, failed_turns=failed,
                           started_turns=started, **totals,
                           uncached_input_tokens=totals["input_tokens"] -

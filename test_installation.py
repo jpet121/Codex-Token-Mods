@@ -189,6 +189,21 @@ class Installation(unittest.TestCase):
         self.assertFalse((self.dest/'.agents/plugins/marketplace.json').exists())
         self.install()
 
+    def test_retry_keeps_incomplete_stage_and_marks_selected_version(self):
+        key = self.run_cli(code='from deployment import identity; from setup_port import ROOT; print(identity(ROOT,True))').stdout.strip()
+        incomplete = self.dest/'versions'/key
+        incomplete.mkdir(parents=True)
+        retained = incomplete/'retain.txt'
+        retained.write_text('Keep failed preparation evidence.', encoding='utf-8')
+        self.install()
+        selected = self.selected().parents[1]
+        self.assertNotEqual(selected, incomplete)
+        self.assertTrue((selected/'complete.json').is_file())
+        self.assertFalse((incomplete/'complete.json').exists())
+        self.assertEqual(retained.read_text(encoding='utf-8'), 'Keep failed preparation evidence.')
+        self.install()
+        self.assertEqual(self.selected().parents[1], selected)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

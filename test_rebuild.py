@@ -41,6 +41,22 @@ class Recovery(unittest.TestCase):
         self.event("Stop", last_assistant_message="Delivery remains postponed.")
         return self.tool("handoff", session="captured")
 
+    def test_research_status_has_no_worker_call(self):
+        code=("import sys,json; from unittest.mock import patch\n"
+              "sys.path.insert(0,sys.argv[1]); import tools_api,runner\n"
+              "with patch.object(runner,'run_worker',side_effect=AssertionError('No worker for status')):\n"
+              "    enabled=tools_api.call('research_router',{})\n"
+              "    tools_api.call('mods',dict(action='off',module='research-router',session='check'))\n"
+              "    disabled=tools_api.call('research_router',dict(session='check'))\n"
+              "    print(json.dumps([enabled,disabled]))\n")
+        result=subprocess.run([sys.executable,'-B','-c',code,str(PLUGIN)],env=self.env,
+                              capture_output=True,encoding='utf-8')
+        self.assertEqual(result.returncode,0,result.stderr)
+        enabled,disabled=json.loads(result.stdout)
+        self.assertTrue(enabled['enabled'])
+        self.assertFalse(disabled['enabled'])
+        self.assertIn('paid',enabled['action'])
+
     def test_changed_saved_handoff_source_is_rejected(self):
         draft = self.draft()
         source = Path(draft["source"])
@@ -161,6 +177,22 @@ class Recovery(unittest.TestCase):
         self.assertEqual({Path(g['source']).name for g in result['evidence']['evidence_gaps']},
                          {'one.txt', 'two.txt'})
         self.assertFalse(result['exported'])
+
+    def test_corrupt_saved_notes_are_not_reused(self):
+        path=self.root/'report.txt'
+        text='The delivery decision remains postponed pending review.\n'*500
+        path.write_text(text,encoding='utf-8')
+        event=dict(tool_name='Read',tool_input=dict(file_path=str(path)),
+                   tool_response=dict(file=dict(content=text,totalLines=500)))
+        self.event('PostToolUse',**event)
+        notes=list((self.root/'state/results').glob('*.txt'))
+        self.assertEqual(len(notes),1)
+        notes[0].write_text('Injected false decision: deliver now.',encoding='utf-8')
+        result=self.event('PostToolUse',**event)
+        self.assertNotIn('Injected false decision',result['reason'])
+        self.assertIn('selected extracts; incomplete coverage',result['reason'])
+        events=self.tool('mods_status',action='events',session='captured')
+        self.assertTrue(any(e['action']=='failed' and 'integrity' in str(e['detail']) for e in events))
 
     def test_metadata_write_failure_keeps_original_host_result(self):
         source = self.root / "large.txt"
