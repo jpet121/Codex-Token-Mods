@@ -1,6 +1,7 @@
 """Share one implementation across MCP, command-line and desktop controls."""
 
 import base64
+import os
 from itertools import repeat
 from types import SimpleNamespace
 from input_policy import remember
@@ -173,6 +174,30 @@ MUTATIONS.update(
 )
 
 
+def session_page(db, params):
+    limit, offset = params.get('limit', 10), params.get('offset', 0)
+    if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or not 0 <= offset < 2**63:
+        raise ValueError('Use an integer limit of 1..100 and a nonnegative offset.')
+    where, args = '', ()
+    if 'cwd' in params:
+        cwd = params['cwd']
+        if not isinstance(cwd, str) or not cwd.strip() or not os.path.isabs(cwd):
+            raise ValueError('Use an absolute project folder.')
+        def normalize(value):
+            return os.path.normcase(os.path.normpath(value)) if value else None
+        db.create_function('project_key', 1, normalize)
+        where, args = ' WHERE project_key(cwd)=?', (normalize(cwd),)
+    total = db.execute('SELECT COUNT(*) FROM sessions').fetchone()[0]
+    matches = db.execute('SELECT COUNT(*) FROM sessions'+where, args).fetchone()[0]
+    query = 'SELECT id,cwd,model,seen FROM sessions'+where+' ORDER BY seen DESC,id LIMIT ? OFFSET ?'
+    rows = db.execute(query, args+(limit, offset))
+    page = [dict(session=i, cwd=c, model=m, seen=t) for i, c, m, t in rows]
+    result = dict(sessions=page, total=total, matches=matches)
+    if offset + len(page) < matches:
+        result['next_offset'] = offset + len(page)
+    return result
+
+
 def history_status(db, session, action):
     if action == 'inventory':
         from insights import inventory
@@ -230,6 +255,8 @@ def input_request(db, p):
 def configure(db, p):
     action = p.get('action', 'list')
     session = p.get('session', '')
+    if action == 'sessions' and any(k in p for k in ('cwd', 'limit', 'offset')):
+        return session_page(db, p)
     if action == 'plugin':
         return plugin_control(p)
     if p.get('part'):
@@ -293,10 +320,23 @@ def handoff_evidence(db, session, meta, inspect):
     return evidence
 
 
-def handoff_document(session, meta, rows, raw, evidence, inspect):
+def handoff_document(session, meta, rows, raw, evidence, inspect, compact=False):
     from insights import redact
     paths = list(dict.fromkeys(re.findall(r'(?:[A-Za-z]:[/\\]|/)[^\n"<>]+', raw)))[:30]
     links = list(dict.fromkeys(re.findall(r'https?://[^\s)\]>]+', raw)))[:30]
+    text = (
+        f"# Handoff draft\n\nSession: {session}\nWorking folder: {meta[0] if meta else 'unknown'}\n"
+        'This extractive draft includes requests and recent replies. Verify the workspace before continuing.\n\n'
+        '## User requests (newest last)\n'
+        + '\n'.join('- ' + (ask or '[missing]')[:1200] for ask, _ in rows[-20:])
+        + '\n\n## Recent results and remaining work\n'
+        + '\n\n'.join(
+            (reply or '[missing or interrupted]')[:3500] for _, reply in rows[-3:]
+        )
+    )
+    if compact and inspect:
+        return dict(text=redact(text), session=session, evidence=evidence, exported=False,
+                    paths=[redact(p) for p in paths], links=[redact(link) for link in links])
     extra = redact(json.dumps(
         dict(evidence=evidence, paths=paths, links=links),
         ensure_ascii=False,
@@ -308,15 +348,7 @@ def handoff_document(session, meta, rows, raw, evidence, inspect):
             raw + '\n\nWorkspace/tool evidence (observed now):\n' + extra, 'txt'
         )
     text = (
-        f"# Handoff draft\n\nSession: {session}\nWorking folder: {meta[0] if meta else 'unknown'}\n"
-        'This extractive draft includes requests and recent replies. Verify the workspace before continuing.\n\n'
-        '## User requests (newest last)\n'
-        + '\n'.join('- ' + (ask or '[missing]')[:1200] for ask, _ in rows[-20:])
-        + '\n\n## Recent results and remaining work\n'
-        + '\n\n'.join(
-            (reply or '[missing or interrupted]')[:3500] for _, reply in rows[-3:]
-        )
-        + '\n\n## Workspace, tools and references\n'
+        text + '\n\n## Workspace, tools and references\n'
         + extra
         + '\n\n## Source record\n'
         + source
@@ -345,7 +377,10 @@ def handoff(db, p):
     raw = redact(raw)
     inspect = p.get('inspect')
     evidence = handoff_evidence(db, session, meta, inspect)
-    text, source = handoff_document(session, meta, rows, raw, evidence, inspect)
+    document = handoff_document(session, meta, rows, raw, evidence, inspect, p.get('compact') is True)
+    if isinstance(document, dict):
+        return document
+    text, source = document
     text = redact(text)
     if inspect:
         return dict(text=text, session=session, evidence=evidence, exported=False)
@@ -441,8 +476,7 @@ def input_read(db, p):
             raise ValueError('Binary/UTF-16 input needs a text export.')
         end = offset + len(raw)
         text = raw.decode('utf-8', errors='replace')
-        exact_bytes = base64.b64encode(raw).decode()
-        return dict(
+        result = dict(
             source=str(path),
             offset=offset,
             end=end,
@@ -450,8 +484,11 @@ def input_read(db, p):
             integrity=integrity,
             text=text,
             truncated=end < size,
-            exact_bytes_base64=exact_bytes,
         )
+        # Preserve exact bytes for legacy clients, invalid text and split codepoints.
+        if p.get('compact') is not True or text.encode('utf-8') != raw:
+            result['exact_bytes_base64'] = base64.b64encode(raw).decode('ascii')
+        return result
     return brief_read(db, p, path, request.action)
 
 
@@ -473,13 +510,24 @@ def private_preview(p):
     )
 
 
+def help_text(topic):
+    root = Path(__file__).parent
+    if topic == 'overview':
+        return (root/'skills/SKILL.md').read_text(encoding='utf-8')
+    topics = {'controls': 'Resolve scope and controls', 'reads': 'Read and recover',
+              'workers': 'Run requested workers', 'handoff': 'Handoff and media',
+              'usage': 'Explain usage'}
+    guide = (root/'GUIDE.md').read_text(encoding='utf-8')
+    if topic == 'full':
+        return guide
+    if not isinstance(topic, str) or topic not in topics:
+        raise ValueError('Choose overview, controls, reads, workers, handoff, usage or full.')
+    return next(part.strip() for part in guide.split('\n## ') if part.startswith(topics[topic]+'\n'))
+
+
 def read_status(p):
     if p.get("action") == "help":
-        return dict(
-            instructions=(Path(__file__).parent / "skills/SKILL.md").read_text(
-                encoding="utf-8"
-            )
-        )
+        return dict(instructions=help_text(p.get('topic', 'overview')))
     if p.get("action", "list") not in ("list", "sessions", "events", "inventory"):
         raise ValueError(
             "Status actions: list, sessions, events, inventory, help. Use mods for changes."

@@ -90,7 +90,7 @@ def run_suites(source, context):
     checkout = context.folder / "test-source"
     shutil.copytree(source, checkout, ignore=shutil.ignore_patterns(".git", "__pycache__", ".ruff_cache", "release-dist"))
     reports = []
-    for script in SUITES:
+    for script in (*SUITES, "test_efficiency.py"):
         result = subprocess.run(
             [sys.executable, "-B", script], cwd=checkout, env=context.env,
             capture_output=True, text=True, encoding="utf-8", timeout=900,
@@ -113,8 +113,10 @@ def run_suites(source, context):
     (context.folder / "replay.log").write_text(replay.stdout + replay.stderr, encoding="utf-8")
     if replay.returncode:
         raise RuntimeError("Source-recovery replay failed: " + replay.stderr)
-    if sum(report["tests"] for report in reports) != 70:
+    if sum(report["tests"] for report in reports if report["script"] in SUITES) != 70:
         raise ValueError("Expected all 70 preserved tests.")
+    if reports[-1]["tests"] != 5:
+        raise ValueError("Expected all five compact response tests.")
     return reports
 
 

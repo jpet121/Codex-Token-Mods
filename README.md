@@ -37,6 +37,11 @@ Keep Windows and Linux installations and Codex homes separate, including when us
 Run `tokenmods`, `tokenmods handoff`, `tokenmods full`, or `tokenmods panel` in your project folder.
 Pause and restore chat choices with `tokenmods pause` and `tokenmods resume`; add `--everywhere` for global controls.
 
+## Compact tool results
+
+In this source checkout, use [the tool reference](plugins/token-mods/GUIDE.md) for topic help, project paging and compact reads.
+Older clients can still request full evidence and exact bytes. Existing installed copies keep their current behavior until upgraded.
+
 ## Choose a helper
 
 | Helper | Purpose |

@@ -24,11 +24,8 @@ def session_start(h):
         root = Path(__file__).resolve().parent
         return context(
             h.event,
-            f"Token Mods: read controls/instructions through mods_status action help, or {root / 'skills/SKILL.md'}. "
-            f"Use {sys.executable} {root / 'mods.py'} list for settings. "
-            "Manual model, effort, exact reads and full-result requests take priority. "
-            "Large supported read results may be replaced by labeled extracts with a saved original. "
-            "Retrieve originals for exact quotes, edits or missing evidence. No background warm requests run.",
+            f"Token Mods: mods_status list/help or {root / 'skills/SKILL.md'}. "
+            "Honor manual model, effort and full reads. Expand extracts for quotes, edits or gaps. No cache warming.",
         )
 
 
@@ -54,8 +51,7 @@ def prompt_advice(h, prompt):
     if pick["tier"] != "standard" and not get(h.db, "effort-optimizer:hidden", h.session):
         return context(
             h.event,
-            f"Token Mods effort advice: {pick['effort']}; current setting is unchanged. "
-            "Only change main-thread effort using the user-owned picker or a client that owns turn/start.",
+            f"Effort suggestion: {pick['effort']}. Unchanged. Use the host picker.",
         )
     return {}
 
@@ -158,10 +154,10 @@ def agent_advice(h, args):
         db, session, 'model-router', 'suggested',
         model=configured, **pick,
     )
-    replacement = {**args, 'model': configured}
+    replacement = {'model': configured}
     return context(
         h.event,
-        'Token Mods suggests these arguments; preserve normal approval: '
+        'Suggested changes only; retain other arguments and approvals: '
         + json.dumps(replacement),
     )
 
@@ -191,10 +187,10 @@ def pre_tool(h):
         h.db, h.session, 'efficient-browser-use', 'jpeg-advice',
         token_savings=None,
     )
-    replacement = {**args, 'format': 'jpeg', 'quality': 75}
+    replacement = {'format': 'jpeg', 'quality': 75}
     return context(
         h.event,
-        'Token Mods suggests these arguments; preserve normal approval: '
+        'Suggested changes only; retain other arguments and approvals: '
         + json.dumps(replacement),
     )
 

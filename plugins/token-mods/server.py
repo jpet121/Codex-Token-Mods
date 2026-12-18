@@ -6,26 +6,26 @@ from pathlib import Path
 from tools_api import call
 
 DESCRIPTIONS = {
-    "handoff_read": "Inspect captured turns, tools, Git state and evidence gaps; no export or model call.",
-    "image_preview": "Return a private-cache preview with original-coordinate mapping; preserve original media.",
-    "mods_status": "Inspect settings, sessions, events, plugins or help; use mods to change settings.",
-    "mods": "Control all nine helpers globally or per chat; retain choices across projects.",
-    "savings_proof": "Report observed counts, missing values, text estimates and overlapping worker overhead; causal/billed savings stay unknown.",
-    "handoff": "Save a continuation draft with source evidence; explicit semantic mode uses a paid worker and preserves fallback.",
-    "effort_optimizer": "Advise main-chat effort without changing it; explicit worker settings win.",
-    "model_router": "Plan or explicitly run a paid read-only worker; preserve manual model/effort and leave the main model unchanged.",
-    "input_router": "Extract text/JSON/PDF or recover exact byte ranges; preserve originals. Explicit semantic workers consume account usage.",
-    "research_router": "Run paid bounded quick/deep research with fetched sources, date windows, citations, gaps and saved reports.",
-    "efficient_browser_use": "Create a distinct local preview and coordinate map; preserve the original and leave image-token savings unknown.",
-    "cache_clock": "Report observed request age/cache reads; leave provider expiry unknown and warming disabled.",
+    "handoff_read": "Inspect turns and evidence. Prefer compact=true. No export or worker.",
+    "image_preview": "Private preview with coordinate mapping. Preserve originals.",
+    "mods_status": "Settings, events, inventory, topic help or sessions by cwd and page.",
+    "mods": "Manage nine helpers globally or per chat.",
+    "savings_proof": "Usage, estimates and worker overlap. Billing and causal savings unknown.",
+    "handoff": "Save draft. Explicit semantic mode uses a paid worker with fallback.",
+    "effort_optimizer": "Advise only. Respect manual effort.",
+    "model_router": "Plan or request paid read-only work. Preserve manual choices and main model.",
+    "input_router": "Text/JSON/PDF. Prefer compact=true. Omit for exact bytes. Workers cost usage.",
+    "research_router": "Paid bounded research with sources, dates, citations and gaps.",
+    "efficient_browser_use": "Export separate preview and coordinate map. Image savings unknown.",
+    "cache_clock": "Request age and cache reads. Expiry unknown. No warming.",
 }
 PROPS = {
     name: {"type": kind}
     for kind, names in {
-        "string": "action session module name question model effort path target cwd day since before after plugin",
+        "string": "action session module name question model effort path target cwd day since before after plugin topic",
         "integer": "offset limit page pages timeout minimum",
         "number": "scale",
-        "boolean": "full",
+        "boolean": "full compact",
     }.items()
     for name in names.split()
 }
@@ -36,9 +36,9 @@ PROPS.update(
     parts={"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4},
 )
 FIELDS = {
-    "handoff_read": ("session",),
+    "handoff_read": ("session", "compact"),
     "image_preview": ("path", "session", "scale", "minimum", "full"),
-    "mods_status": ("action", "session"),
+    "mods_status": ("action", "session", "topic", "cwd", "offset", "limit"),
     "mods": ("action", "session", "module", "name", "value", "part", "plugin"),
     "savings_proof": ("action", "session", "day", "before", "after"),
     "handoff": ("action", "session", "model", "effort", "timeout"),
@@ -53,6 +53,7 @@ FIELDS = {
         "timeout",
     ),
     "input_router": (
+        "compact",
         "action",
         "path",
         "question",
@@ -167,7 +168,7 @@ def tool_result(params):
         name = params['name']
         arguments = params.get('arguments') or {}
         result = call(name, arguments)
-        text = json.dumps(result, ensure_ascii=False, indent=2)
+        text = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
         content = [{'type': 'text', 'text': text}]
         if name == 'image_preview':
             import base64

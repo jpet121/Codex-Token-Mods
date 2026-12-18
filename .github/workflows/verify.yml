@@ -42,3 +42,5 @@ jobs:
         run: python test_cleanup.py
       - name: Check original integrity and failure preservation
         run: python test_rebuild.py
+      - name: Check compact responses and exact recovery
+        run: python test_efficiency.py
