@@ -1,7 +1,35 @@
-# Codex Token Mods — Windows and Linux
+# Codex Token Mods
 
-Keep useful context from large reads, recover exact sources, and carry work between Codex chats.
-Use nine helpers for read controls, handoffs, observed usage, bounded research, independent workers, and image previews.
+Manage Codex context with nine helpers that shorten large tool results, recover source text and carry work between chats.
+
+**Who it helps**
+
+Developers who use Codex on Windows or Linux.
+
+## Why it matters
+
+Large reads can crowd out the details needed for the next task.
+
+A shorter result keeps the source available for a closer check.
+
+## Quick start
+
+Use the release for your operating system.
+
+1. Follow the [installation guide](START_HERE.md).
+2. Try the compact output example below on a local file.
+
+**Expected result**
+
+You can compare the compact result with the original text.
+
+## Limits
+
+A summary can omit details. Check exact wording at the source.
+
+## Help
+
+Use the removal instructions in the installation guide to undo setup.
 
 ## Download v1.2.0
 
