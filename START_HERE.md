@@ -89,4 +89,4 @@ Treat `unrecorded` legacy files as readable without historical integrity proof.
 Preserve altered files after an integrity error; retrieve the original source again.
 Expect partial UTF-8 ranges to include exact base64 bytes alongside replacement-character text.
 
-[Project overview](README.md) · [Published verification](VERIFICATION.md#published-v120-results)
+[Project overview](README.md)

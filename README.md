@@ -40,9 +40,6 @@ A summary can omit details. Check exact wording at the source.
 
 Both packages passed all **70 preserved tests** on their respective platforms.
 Fresh public downloads passed native Codex discovery, tools, hooks, private image/PDF runtime, and removal checks.
-Inspect [the release verification](VERIFICATION.md#published-v120-results) for the exact Windows and Ubuntu results.
-
-![Windows and Linux console excerpt showing Token Mods status and full-result controls.](docs/images/social-preview.png)
 
 ## Start using Token Mods
 
@@ -100,7 +97,6 @@ Keep the [older Windows v1.1.0 release](https://github.com/jpet121/Codex-Token-M
 
 [![Offline checks](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/jpet121/Codex-Token-Mods/actions/workflows/verify.yml)
 
-Read [the verification record](VERIFICATION.md) and [v1.2.0 release notes](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.2.0).
 Keep observed usage, estimates, and billed costs separate; claim no guaranteed token or billing savings.
 Credit Jan Petreczko for adapting the Claude toolkit to Codex.
 Credit [BenAI’s pack](https://benai.notion.site/Token-Saving-Mods-Pack-4111124570fe81728d6cc04294a399aa) for the original ideas.
