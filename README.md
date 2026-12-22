@@ -16,7 +16,7 @@ A shorter result keeps the source available for a closer check.
 
 Use the release for your operating system.
 
-1. Follow the [installation guide](START_HERE.md).
+1. Follow the [installation guide](START_HERE.md) for setup, upgrades and removal.
 2. Try the compact output example below on a local file.
 
 **Expected result**
@@ -27,10 +27,6 @@ You can compare the compact result with the original text.
 
 A summary can omit details. Check exact wording at the source.
 
-## Help
-
-Use the removal instructions in the installation guide to undo setup.
-
 ## Download v1.2.0
 
 **[v1.2.0 is the current stable release.](https://github.com/jpet121/Codex-Token-Mods/releases/tag/v1.2.0)**
@@ -40,7 +36,7 @@ Use the removal instructions in the installation guide to undo setup.
 | **Windows** | [Windows installer ZIP](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/Codex-Token-Mods-1.2.0-Windows.zip) | `Install-Windows.cmd` |
 | **Linux** | [Linux installer tarball](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/Codex-Token-Mods-1.2.0-Linux.tar.gz) | `bash install-linux.sh` |
 
-[Download checksums](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/SHA256SUMS-release.txt) · [Installation, upgrades, and removal](START_HERE.md)
+[Download checksums](https://github.com/jpet121/Codex-Token-Mods/releases/download/v1.2.0/SHA256SUMS-release.txt)
 
 Both packages passed all **70 preserved tests** on their respective platforms.
 Fresh public downloads passed native Codex discovery, tools, hooks, private image/PDF runtime, and removal checks.
