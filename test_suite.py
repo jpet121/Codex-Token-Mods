@@ -4,26 +4,39 @@ import concurrent.futures
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 import setup_port
 
-PLUGIN=setup_port.PLUGIN
-
 
 class Suite(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        paths = [setup_port.PLUGIN / name for name in (
+            '.codex-plugin/plugin.json', '.mcp.json', 'hooks/hooks.json')]
+        cls.original = {path: path.read_bytes() for path in paths}
+
+    @classmethod
+    def tearDownClass(cls):
+        for path, contents in cls.original.items():
+            if path.read_bytes() != contents:
+                raise AssertionError(f'Tests modified source configuration: {path}')
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(prefix='Token Mods 日本語 ')
         self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name)
         self.env={**os.environ,'TOKEN_MODS_DIR':str(self.root/'state'),'PYTHONUTF8':'1'}
-        setup_port.prepare()
-        self.handlers=json.loads((PLUGIN/'hooks/hooks.json').read_text(encoding='utf-8'))['hooks']
+        self.plugin = self.root / 'plugins/token-mods'
+        shutil.copytree(setup_port.PLUGIN, self.plugin)
+        setup_port.prepare(root=self.root)
+        self.handlers=json.loads((self.plugin/'hooks/hooks.json').read_text(encoding='utf-8'))['hooks']
 
     def control(self,*args):
-        r=subprocess.run([sys.executable,str(PLUGIN/'mods.py'),*args],env=self.env,capture_output=True,encoding='utf-8',check=True)
+        r=subprocess.run([sys.executable,str(self.plugin/'mods.py'),*args],env=self.env,capture_output=True,encoding='utf-8',check=True)
         return json.loads(r.stdout)
 
     def event(self,kind,session='live-like',**fields):
@@ -36,7 +49,7 @@ class Suite(unittest.TestCase):
     def tool(self,tool_name,**args):
         req=[dict(jsonrpc='2.0',id=1,method='initialize',params={}),dict(jsonrpc='2.0',method='notifications/initialized'),
              dict(jsonrpc='2.0',id=2,method='tools/call',params={'name':tool_name,'arguments':args})]
-        r=subprocess.run([sys.executable,str(PLUGIN/'server.py')],input='\n'.join(map(json.dumps,req))+'\n',env=self.env,capture_output=True,encoding='utf-8',check=True)
+        r=subprocess.run([sys.executable,str(self.plugin/'server.py')],input='\n'.join(map(json.dumps,req))+'\n',env=self.env,capture_output=True,encoding='utf-8',check=True)
         result=json.loads(r.stdout.splitlines()[-1])['result']
         if result['isError']: raise ValueError(result['content'][0]['text'])
         return json.loads(result['content'][0]['text'])
@@ -168,7 +181,7 @@ with patch('runner.run_worker',return_value=result) as worker:
  tools_api.call('input_router',dict(action='worker',path=sys.argv[2],question='Extract evidence'))
  assert worker.call_count==2
 print('cache verified')'''
-        r=subprocess.run([sys.executable,'-c',script,str(PLUGIN),str(source)],env=self.env,capture_output=True,encoding='utf-8')
+        r=subprocess.run([sys.executable,'-c',script,str(self.plugin),str(source)],env=self.env,capture_output=True,encoding='utf-8')
         self.assertEqual(r.returncode,0,r.stderr)
 
     def test_pdf_page_ranges_and_no_text_layer(self):
